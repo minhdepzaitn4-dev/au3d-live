@@ -142,7 +142,15 @@ Server này **cài đúng giao thức đó** (`backend/lib/assets.mjs`, `crypto-
 - **Quà tặng**: cộng xu, XP, hiện banner quà + pháo giấy + tim bay trên `/stage`; **thả tim**: bắn tim; **theo dõi / chia sẻ / vào phòng**: cập nhật thống kê & feed.
 - Sàn đầy (`maxChars`, 1–12) → nhân vật vào **hàng chờ**, tự lên khi có suất trống; nhân vật không hoạt động quá `idleMinutes` phút tự rời sân.
 - Khi kênh **chưa lên sóng** hoặc rớt mạng: trạng thái "Chờ lên sóng"/"Đang kết nối lại…" và tự thử lại (15s / 60s / 30s).
-- `/stage` là trang tĩnh 1080×1920 (tự co giãn theo khung), kết nối WebSocket `/ws` (có HTTP poll dự phòng), vẽ: header thương hiệu + LIVE + người xem, tiêu đề, thẻ nhân vật (avatar, tên, LV, mã đồ, **ảnh 6 món đồ** lấy từ `/api/thumb`), banner hiệu ứng, khung bình luận, hàng chờ, thống kê phiên. 4 cảnh nền: `neon`, `gold`, `ocean`, `sunset`.
+- `/stage` là **sàn nhảy 3D** 1080×1920 (tự co giãn theo khung), kết nối WebSocket `/ws` (có HTTP poll dự phòng):
+  - **Nền sàn nhảy lấy từ web**: 4 cảnh `stage-hoadang-duo`, `stage-tet-duo`, `stage-nganha-duo`, `stage-mualan-duo` (ảnh `.webp` + video `.mp4` lặp mượt, nằm trong `public/static/`) ứng với 4 cảnh `neon`, `gold`, `ocean`, `sunset` (đổi trong Admin → Màn hình LIVE, đổi màu đèn viền theo cảnh).
+  - **Nhân vật 3D mix y như web**: mỗi nhân vật = rig `rig_female`/`rig_male` + các món đồ `m/<oid>` (tóc, mặt, áo/quần hoặc bộ liền, giày, cánh, phụ kiện…) lấy qua đúng giao thức tài nguyên AU3D (`session`/`ticket` + ChaCha20, client `ProtectedMeshClient` dùng chung với web). SkinnedMesh được gắn vào xương rig theo tên xương, có **chớp mắt/nháy mắt** (`anim-fx.js`), cánh động nếu món cánh có animation, hiệu ứng phát sáng vật liệu (`mat-fx`).
+  - **Vũ đạo thật**: dùng bộ clip trong `studio_poses` (`LISA_Lalisa_01`, `AESPA_NextLevel_01`, `BLACKPINK_Fire_01`, `ITZY_Wannabe_01`, `ClubGroove_W06` cho nữ; `ClubGroove_M01`… cho nam), tự đổi điệu mỗi 8–16 giây, chân luôn chạm đúng mặt sàn theo từng khung hình (thuật toán `it()` của mix.js), có bóng đổ.
+  - **Bố cục sân khấu**: 1 người đứng giữa (CENTER, có vương miện), 2–3 người xếp cánh, 4–8 người xếp thành các hàng so le kiểu đội hình nhảy; đông người thì nhân vật tự nhỏ lại cho khỏi che nhau. Bảng tên (tên + mã đồ + LV) bay theo đầu nhân vật, nâng theo hàng để không đè nhau.
+  - **Tương tác**: bình luận `#MÃ` → nhân vật xuất hiện với hiệu ứng pop + nhạc vũ đạo; quà → nhân vật nhảy bật lên, nháy mắt cười, đổi điệu + loé sáng + pháo giấy + tim bay; thả tim → tim bay; vào phòng → banner chào; hiệu ứng thủ công từ Admin → banner + pháo giấy.
+  - Khung giao diện: header thương hiệu + LIVE + người xem, tiêu đề/phụ đề, banner hiệu ứng, khung bình luận LIVE, hàng chờ, thống kê phiên (bình luận/quà/kim cương/tim).
+  - Bản 2D thẻ nhân vật cũ vẫn giữ ở `backend/stage/legacy-2d.html` để tham khảo.
+  - Lần đầu mở một nhân vật mới, trình duyệt tải các món đồ chưa có (server tự lấy từ au3d.live nếu bật `originAssets` hoặc trả món rỗng nếu offline) — sau đó nằm trong cache trình duyệt + `assets-cache/`.
 
 ---
 
@@ -165,7 +173,7 @@ Server này **cài đúng giao thức đó** (`backend/lib/assets.mjs`, `crypto-
 1. Mở TikTok trên điện thoại → phát LIVE từ tài khoản của bạn (VD `@tenkenh`).
 2. Vào **Admin → TikTok LIVE** → nhập `tenkenh` → **Kết nối LIVE**. Khi trạng thái chuyển "Đang LIVE" là hệ thống đã nhận bình luận/quà/tim.
 3. Trong **OBS / TikTok LIVE Studio**: thêm nguồn **Browser** → URL `http://localhost:8080/stage` → kích thước **1080×1920**.
-4. Khán giả vào web (nếu bạn mở máy cho mạng LAN: `http://<IP-máy>:8080/`), mix đồ → **Tạo mã LIVE** → bình luận `#MÃ` trên LIVE → nhân vật xuất hiện trên `/stage`.
+4. Khán giả vào web (nếu bạn mở máy cho mạng LAN: `http://<IP-máy>:8080/`), mix đồ → **Tạo mã LIVE** → bình luận `#MÃ` trên LIVE → nhân vật 3D mặc đúng bộ đồ đó bước lên sàn nhảy `/stage` và nhảy theo nhạc.
 5. Tinh chỉnh cảnh nền, tiêu đề, số suất trong **Admin → Màn hình LIVE**.
 
 > Nếu không có TikTok LIVE để thử, dùng các nút **Thử nhanh** ở tab Tổng quan hoặc tab Nhân vật: `random`, `#MÃ`, tặng quà, thả tim, hiệu ứng…
