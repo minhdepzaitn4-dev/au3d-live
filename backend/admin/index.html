@@ -282,12 +282,13 @@
           </div>
 
           <div class="sec-title">🎛 Điều khiển màn hình</div>
-          <div class="grid cols-2">
-            <label class="f">Cảnh nền (scene)<select id="ls-scene">
-              <option value="neon">🌆 Neon hồng – tím</option>
-              <option value="gold">🏆 Gold Party</option>
-              <option value="ocean">🌊 Ocean xanh</option>
-              <option value="sunset">🌅 Sunset cam – hồng</option>
+          <div class="grid cols-3">
+            <label class="f">Sàn diễn <small>(clone từ web: sàn mix + 31 sân Party 3D)</small><select id="ls-scene"></select></label>
+            <label class="f">Góc quay camera <small>(kiểu web: full / face / back)</small><select id="ls-camera">
+              <option value="auto">🎬 Tự động: toàn cảnh → cận mặt → toàn cảnh → góc cánh</option>
+              <option value="full">Toàn cảnh sàn (full)</option>
+              <option value="face">Cận mặt nhân vật CENTER (face)</option>
+              <option value="back">Góc cánh / sau lưng (back)</option>
             </select></label>
             <label class="f">Số nhân vật tối đa trên sân (1–12)<input id="ls-max" type="number" min="1" max="12" /></label>
           </div>
@@ -668,9 +669,36 @@
     // đồng bộ form cài đặt màn hình khi chưa sửa
     if (activeView === 'stage' && !settingsDirty) fillLiveSettings();
   }
+  // ── danh sách sàn diễn clone từ web (/stages.json: sàn mix + 31 sân Party) ──
+  let STAGES = [];
+  async function loadStages() {
+    try { const d = await (await fetch('/stages.json', { cache: 'no-store' })).json(); STAGES = Array.isArray(d?.stages) ? d.stages : []; }
+    catch { STAGES = [{ id: 'mix', kind: 'mix', name: 'Sàn mix AU3D (mặc định)' }]; }
+    if (!STAGES.length) STAGES = [{ id: 'mix', kind: 'mix', name: 'Sàn mix AU3D (mặc định)' }];
+    fillSceneOptions();
+  }
+  function fillSceneOptions() {
+    const sel = $('ls-scene'); if (!sel) return;
+    const cur = sel.value || live?.settings?.scene || 'mix';
+    sel.innerHTML = '';
+    const mix = STAGES.filter(x => x.kind === 'mix'); const party = STAGES.filter(x => x.kind !== 'mix');
+    const addGroup = (label, arr) => {
+      if (!arr.length) return;
+      const og = document.createElement('optgroup'); og.label = label;
+      for (const st of arr) { const o = document.createElement('option'); o.value = st.id; o.textContent = st.name + (st.cmd ? '  ·  ' + st.cmd : ''); og.appendChild(o); }
+      sel.appendChild(og);
+    };
+    addGroup('Sàn nhảy của web', mix);
+    addGroup('31 sân Party 3D', party);
+    sel.value = STAGES.some(x => x.id === cur) ? cur : 'mix';
+  }
   function fillLiveSettings() {
     if (!live) return; const s = live.settings || {};
-    $('ls-scene').value = s.scene || 'neon'; $('ls-title').value = s.title || ''; $('ls-subtitle').value = s.subtitle || '';
+    if (!STAGES.length) fillSceneOptions();
+    const sc = s.scene || 'mix'; const scSel = $('ls-scene');
+    if (STAGES.some(x => x.id === sc)) scSel.value = sc; else scSel.value = 'mix';
+    $('ls-camera').value = s.camera || 'auto';
+    $('ls-title').value = s.title || ''; $('ls-subtitle').value = s.subtitle || '';
     $('ls-max').value = s.maxChars || 8; $('ls-idle').value = s.idleMinutes ?? 20;
     for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];
     // nhạc nền
@@ -686,7 +714,7 @@
     $('ls-mu-sync').checked = mu.sync !== false;
   }
   let settingsDirty = false;
-  for (const id of ['ls-scene', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift', 'ls-mu-enabled', 'ls-mu-source', 'ls-mu-track', 'ls-mu-youtube', 'ls-mu-url', 'ls-mu-bpm', 'ls-mu-volume', 'ls-mu-sync']) {
+  for (const id of ['ls-scene', 'ls-camera', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift', 'ls-mu-enabled', 'ls-mu-source', 'ls-mu-track', 'ls-mu-youtube', 'ls-mu-url', 'ls-mu-bpm', 'ls-mu-volume', 'ls-mu-sync']) {
     document.addEventListener('change', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
     document.addEventListener('input', (e) => { if (e.target && e.target.id === id) { settingsDirty = true; if (id === 'ls-mu-volume') $('ls-mu-volume-out').textContent = e.target.value + '%'; } });
   }
@@ -726,6 +754,7 @@
   async function boot() {
     try { await api('/api/admin/me'); } catch { return; }
     showApp();
+    await loadStages();
     await refreshOverview();
     setView('overview');
     connectWs();
@@ -772,7 +801,8 @@
   // ── cài đặt màn hình live + nhạc nền ──
   async function saveLiveSettings(btn) {
     const body = {
-      scene: $('ls-scene').value, title: $('ls-title').value, subtitle: $('ls-subtitle').value,
+      scene: $('ls-scene').value || 'mix', camera: $('ls-camera').value || 'auto',
+      title: $('ls-title').value, subtitle: $('ls-subtitle').value,
       maxChars: Number($('ls-max').value), idleMinutes: Number($('ls-idle').value),
       music: {
         enabled: $('ls-mu-enabled').checked, source: $('ls-mu-source').value, track: $('ls-mu-track').value,

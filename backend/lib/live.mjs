@@ -5,7 +5,8 @@ import { TikTokSource } from '../live/tiktok.mjs';
 
 const DEFAULT_SETTINGS = {
   handle: 'au3dlive',
-  scene: 'neon',                 // neon | gold | ocean | sunset
+  scene: 'mix',                  // 'mix' (sàn mix hero_banner của web) hoặc id 1 trong 31 sân Party (gamethu, mualan, hoanggia…)
+  camera: 'auto',                // auto | full | face | back (góc quay camera kiểu web)
   title: 'SÀN NHẢY 3D · AU3D.LIVE',
   subtitle: 'Bình luận #MÃ ĐỒ để lên sàn — quà tặng để thả tim, đổi đồ, party!',
   showChat: true,
@@ -442,7 +443,9 @@ export class LiveEngine {
     const bool = (k) => { if (patch[k] !== undefined) s[k] = !!patch[k]; };
     const num = (k, a, b) => { if (patch[k] !== undefined && Number.isFinite(Number(patch[k]))) s[k] = clamp(Number(patch[k]), a, b); };
     ['handle', 'scene', 'title', 'subtitle'].forEach(k => str(k, k === 'subtitle' ? 200 : 80));
-    if (!['neon', 'gold', 'ocean', 'sunset'].includes(s.scene)) s.scene = 'neon';
+    if (!/^[a-z0-9_-]{1,40}$/i.test(s.scene || '')) s.scene = 'mix';
+    if (patch.camera !== undefined) s.camera = ['auto', 'full', 'face', 'back'].includes(patch.camera) ? patch.camera : 'auto';
+    if (!['auto', 'full', 'face', 'back'].includes(s.camera)) s.camera = 'auto';
     ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift'].forEach(bool);
     num('maxChars', 1, 12); num('maxQueue', 1, 100); num('idleMinutes', 0, 600); num('feedSize', 3, 20);
     if (patch.tiktokApiKey !== undefined) s.tiktokApiKey = String(patch.tiktokApiKey || '').trim().slice(0, 300);

@@ -40,6 +40,11 @@
       radial-gradient(ellipse 70% 42% at 50% 26%, color-mix(in srgb, var(--a3) 16%, transparent), transparent 72%),
       linear-gradient(180deg, color-mix(in srgb, var(--a2) 12%, transparent), transparent 42%, color-mix(in srgb, var(--a1) 10%, transparent));
     mix-blend-mode: soft-light; opacity: .9; }
+  /* sân Party (ảnh 448×540 có sẵn 1 nhân vật mẫu ở giữa): làm mờ tối vùng giữa để nhân vật 3D của mình che lên */
+  .webstage .ws-vig { display: none; position: absolute; left: 50%; top: 54%; width: 62%; height: 62%; transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse at center, rgba(7,4,16,.97) 0%, rgba(7,4,16,.95) 36%, rgba(7,4,16,.72) 56%, rgba(7,4,16,.28) 70%, rgba(7,4,16,0) 80%); filter: blur(12px); }
+  #stage.kind-party .webstage .ws-vig { display: block; }
+  #stage.kind-party .webstage .ws-glow { opacity: .5; }
   .webstage .ws-scrim { position: absolute; inset: 0; background:
       linear-gradient(180deg, rgba(8,4,18,.88) 0%, rgba(8,4,18,.6) 8%, rgba(8,4,18,.14) 20%, rgba(8,4,18,0) 32%, rgba(8,4,18,0) 76%, rgba(8,4,18,.5) 100%); pointer-events: none; }
 
@@ -141,6 +146,7 @@
       <div class="ws-img"></div>
       <div class="ws-glow" id="ws-glow"></div>
       <div class="ws-tint"></div>
+      <div class="ws-vig"></div>
       <div class="ws-scrim"></div>
     </div>
 
@@ -204,13 +210,13 @@ const stage = $('stage');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// 4 cảnh màu (đổi trong Admin → Màn hình LIVE). Sàn nhảy được dựng 3D hoàn toàn, không dùng video có sẵn nhân vật.
-const THEMES = {
-  neon:   { a1: '#ff4fa3', a2: '#7b5cff', a3: '#49e5ff', c1: 0xff4fa3, c2: 0x7b5cff, c3: 0x49e5ff, rim1: 0xff4fa3, rim2: 0x49e5ff, dark: 0x150a2c, tileA: '#ff4fa3', tileB: '#7b5cff', tileC: '#49e5ff', led: ['#49e5ff', '#ff4fa3', '#b47cff'] },
-  gold:   { a1: '#ffcc4d', a2: '#ff8a3d', a3: '#fff1b8', c1: 0xffcc4d, c2: 0xff8a3d, c3: 0xfff1b8, rim1: 0xffcc4d, rim2: 0xff8a3d, dark: 0x2c1a06, tileA: '#ffcc4d', tileB: '#ff8a3d', tileC: '#fff1b8', led: ['#fff1b8', '#ffcc4d', '#ff8a3d'] },
-  ocean:  { a1: '#33d6ff', a2: '#4f8dff', a3: '#7cffd4', c1: 0x33d6ff, c2: 0x4f8dff, c3: 0x7cffd4, rim1: 0x33d6ff, rim2: 0x7cffd4, dark: 0x062338, tileA: '#33d6ff', tileB: '#4f8dff', tileC: '#7cffd4', led: ['#7cffd4', '#33d6ff', '#4f8dff'] },
-  sunset: { a1: '#ff7a59', a2: '#ff4f8b', a3: '#ffd166', c1: 0xff7a59, c2: 0xff4f8b, c3: 0xffd166, rim1: 0xff7a59, rim2: 0xffd166, dark: 0x2c0c1e, tileA: '#ff7a59', tileB: '#ff4f8b', tileC: '#ffd166', led: ['#ffd166', '#ff7a59', '#ff4f8b'] },
-};
+// Danh sách sàn diễn clone từ web: /stages.json = sàn mix (hero_banner.webp) + 31 sân Party 3D (stage-<id>.webp)
+let STAGES = [{ id: 'mix', kind: 'mix', name: 'Sàn mix AU3D (mặc định)', img: '/static/hero_banner.webp', color: '#ff4fa3', accent: '#7b5cff' }];
+async function loadStages() {
+  try { const d = await (await fetch('/stages.json', { cache: 'no-store' })).json(); if (Array.isArray(d?.stages) && d.stages.length) STAGES = d.stages; } catch { /* dùng fallback */ }
+}
+function hexToInt(hex) { const h = String(hex || '').replace('#', ''); return /^[0-9a-f]{6}$/i.test(h) ? parseInt(h, 16) : 0xff4fa3; }
+function lightenHex(hex, t = 0.55) { const n = hexToInt(hex); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const f = (c) => Math.round(c + (255 - c) * t); return '#' + [f(r), f(g), f(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const SLOT_ORDER = ['set', 'top', 'pants', 'hair', 'shoes', 'face', 'wing', 'acc_hand', 'acc_hair', 'guitar', 'pet', 'dj', 'ring', 'platform', 'ride'];
 // Vũ đạo đồng bộ: mọi nhân vật nhảy CÙNG một điệu, cùng nhịp (đạo diễn theo đồng hồ chung), hết 24 giây đổi điệu cho cả sàn
 const DANCE_SEQ = ['ClubGroove_W06', 'LISA_Lalisa_01', 'AESPA_NextLevel_01', 'BLACKPINK_Fire_01', 'ITZY_Wannabe_01', 'ClubGroove_M01'];
@@ -235,12 +241,17 @@ const engine = (() => {
   let renderer = null, scene = null, camera = null, rimL = null, rimR = null;
   let client = null, matFx = {};
   let rigTpl = {}, clipsAll = [], clipCache = new Map();
-  let ok = false, loaded = false, theme = THEMES.neon;
+  let ok = false, loaded = false, theme = { c1: 0xff4fa3, c2: 0x7b5cff, c3: 0x49e5ff };
   const chars = new Map();
   const v3 = new THREE.Vector3();
   const clock = new THREE.Clock();
   let danceT = 0, routineNames = [], routineClips = {};
   const refs = { stars: null, starMat: null, floorGlowMat: null };
+  // Góc quay camera kiểu web (mix.js): full (toàn thân) / face (cận mặt) / back (góc cánh) + auto đổi góc theo nhịp
+  let camMode = 'auto', camEff = 'full', orderIds = [];
+  const camPos = new THREE.Vector3(0, 1.52, 8.8), camTgt = new THREE.Vector3(0, 1.62, 0);
+  const camGoalPos = new THREE.Vector3(), camGoalTgt = new THREE.Vector3();
+  function setCamera(mode) { camMode = ['auto', 'full', 'face', 'back'].includes(mode) ? mode : 'auto'; }
 
   // ══════════════ NHẠC NỀN (builtin beat synth / mp3 nội bộ / link trực tiếp / YouTube) ══════════════
   const Music = (() => {
@@ -505,11 +516,11 @@ const engine = (() => {
     shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.008, STAGE_CZ); shadow.receiveShadow = true; scene.add(shadow);
   }
 
-  function setTheme(name) {
-    theme = THEMES[name] || THEMES.neon;
+  function setThemeColors(c1, c2, c3) {
+    theme = { c1: c1 ?? theme.c1, c2: c2 ?? theme.c2, c3: c3 ?? theme.c3 };
     if (!ok) return;
-    if (rimL) rimL.color.setHex(theme.rim1);
-    if (rimR) rimR.color.setHex(theme.rim2);
+    if (rimL) rimL.color.setHex(theme.c1);
+    if (rimR) rimR.color.setHex(theme.c3);
     if (refs.starMat) refs.starMat.color.setHex(theme.c3);
     if (refs.floorGlowMat) refs.floorGlowMat.color.setHex(theme.c1);
   }
@@ -526,8 +537,8 @@ const engine = (() => {
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(36, STAGE_W / STAGE_H, 0.1, 80);
-    camera.position.set(0, 1.52, 8.8);
-    camera.lookAt(0, 1.62, 0);
+    camera.position.copy(camPos);
+    camera.lookAt(camTgt);
 
     scene.add(new THREE.AmbientLight(0xffffff, 1.05));
     scene.add(new THREE.HemisphereLight(16774655, 3877469, 0.95));
@@ -537,13 +548,13 @@ const engine = (() => {
     const sc = key.shadow.camera; sc.left = -2.9; sc.right = 2.9; sc.top = 2.9; sc.bottom = -2.9; sc.near = 0.5; sc.far = 16;
     key.shadow.bias = -0.0008; key.shadow.radius = 3;
     scene.add(key);
-    rimL = new THREE.DirectionalLight(theme.rim1, 0.95); rimL.position.set(-3.2, 2.8, 1.6); scene.add(rimL);
-    rimR = new THREE.DirectionalLight(theme.rim2, 0.95); rimR.position.set(3.2, 2.8, 1.6); scene.add(rimR);
+    rimL = new THREE.DirectionalLight(theme.c1, 0.95); rimL.position.set(-3.2, 2.8, 1.6); scene.add(rimL);
+    rimR = new THREE.DirectionalLight(theme.c3, 0.95); rimR.position.set(3.2, 2.8, 1.6); scene.add(rimR);
     const back = new THREE.DirectionalLight(0xffffff, 0.35); back.position.set(0, 2.2, -4); scene.add(back);
 
     ok = true;
     buildStage();
-    setTheme(sceneName || 'neon');
+    setThemeColors(theme.c1, theme.c2, theme.c3);
   }
 
   function cloneBones(src) {
@@ -771,7 +782,36 @@ const engine = (() => {
       tIn = (beat % ROUTINE_BEATS) * 60 / bpmNow;
     }
     const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
-    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, tIn, bpm: bpmNow, musicMode: Music.mode }; }
+
+    // ── góc quay camera kiểu web (full / face / back), chế độ auto tự đổi góc theo nhịp ──
+    let mode = camMode;
+    if (mode === 'auto') { const T = ((danceT % 42) + 42) % 42; mode = T < 15 ? 'full' : T < 21 ? 'face' : T < 33 ? 'full' : 'back'; }
+    camEff = mode;
+    const focus = orderIds.length ? chars.get(orderIds[0]) : null;
+    const fs = focus?.sizeK || 1;
+    const fxp = focus ? focus.root.position.x : 0, fzp = focus ? focus.root.position.z : 0.45;
+    if (mode === 'face' && focus) {
+      // cận mặt: bám theo xương đầu thật của nhân vật (dáng nhảy thay đổi liên tục)
+      const hb = focus.bones['Bip01 Head'] || focus.bones['Bip01_Head'];
+      let hx = fxp, hy = 1.5 * fs, hz = fzp;
+      if (hb) { try { focus.root.updateMatrixWorld(true); const hp = v3.setFromMatrixPosition(hb.matrixWorld); hx = hp.x; hy = hp.y; hz = hp.z; } catch { /* ignore */ } }
+      camGoalTgt.set(hx, hy + 0.1 * fs, hz + 0.03 * fs);
+      camGoalPos.set(hx, hy + 0.2 * fs, hz + 1.9 * fs);
+    } else if (mode === 'back' && focus) {
+      // góc cánh / sau lưng (theo preset "back" của web: 0.45, 1.24, -2.86 → nhìn 0, 0.98, 0)
+      const base = 0.32 * fs;
+      camGoalPos.set(fxp + 0.45 * fs, base + 1.24 * fs, fzp - 2.86 * fs);
+      camGoalTgt.set(fxp, base + 0.98 * fs, fzp);
+    } else { camGoalPos.set(0, 1.52, 8.8); camGoalTgt.set(0, 1.62, 0); }
+    const kc = 1 - Math.exp(-dt * 3.4);
+    camPos.lerp(camGoalPos, kc); camTgt.lerp(camGoalTgt, kc);
+    camera.position.copy(camPos); camera.lookAt(camTgt);
+    const closeUp = mode === 'face' || mode === 'back';
+    for (const e2 of chars.values()) {
+      const hide = closeUp && focus && e2 !== focus;   // cận mặt / góc cánh: chỉ quay nhân vật CENTER (giống close-up của web)
+      if (e2.root.visible === hide) e2.root.visible = !hide;
+    }
+    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, tIn, bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)] }; }
 
     for (const e of chars.values()) {
       const k = Math.min(1, dt * 5.5);
@@ -803,7 +843,7 @@ const engine = (() => {
           v3.y += (e.plateLift || 0.24);
           v3.project(camera);
           const px = (v3.x * 0.5 + 0.5) * STAGE_W, py = (-v3.y * 0.5 + 0.5) * STAGE_H;
-          const vis = v3.z < 1 && px > -120 && px < STAGE_W + 120 && e.popT > 0.35;
+          const vis = v3.z < 1 && px > -120 && px < STAGE_W + 120 && e.popT > 0.35 && e.root.visible && !(closeUp && focus && e !== focus);
           e.plate.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
           e.plate.style.opacity = vis ? '1' : '0';
         }
@@ -823,6 +863,7 @@ const engine = (() => {
   function setCharacters(list) {
     if (!ok || !loaded) return;
     const ids = list.map(c => c.id);
+    orderIds = ids.slice();
     for (const [id, e] of chars) { if (!ids.includes(id)) { removeChar(e); chars.delete(id); } }
     list.forEach((c, idx) => {
       let e = chars.get(c.id);
@@ -863,16 +904,32 @@ const engine = (() => {
     }
   }
 
-  return { init, setCharacters, cheer, setTheme, applyMusic: (m) => { try { Music.apply(m || {}); } catch (e) { console.warn('[music]', e); } } };
+  return {
+    init, setCharacters, cheer, setCamera,
+    setThemeColors: (c1, c2, c3) => setThemeColors(c1, c2, c3),
+    applyMusic: (m) => { try { Music.apply(m || {}); } catch (e) { console.warn('[music]', e); } },
+  };
 })();
 
 // ───────────────────────── giao diện LIVE (không còn khung bình luận / phiên live) ─────────────────────────
+// Đổi sàn diễn: 'mix' (hero_banner.webp — sàn mix của web) hoặc 31 sân Party (stage-<id>.webp)
 function applyScene(name) {
-  const key = THEMES[name] ? name : 'neon';
-  if (sceneName === key) return;
-  sceneName = key;
-  stage.dataset.scene = key;
-  engine.setTheme(key);
+  const id = STAGES.some(s => s.id === name) ? name : 'mix';
+  if (sceneName === id) return;
+  sceneName = id;
+  const def = STAGES.find(s => s.id === id) || STAGES[0];
+  const isParty = def.kind === 'party';
+  stage.dataset.scene = isParty ? 'party' : 'mix';
+  stage.classList.toggle('kind-party', isParty);
+  const a1 = def.color || '#ff4fa3', a2 = def.accent || '#7b5cff', a3 = lightenHex(a1, 0.55);
+  stage.style.setProperty('--a1', a1); stage.style.setProperty('--a2', a2); stage.style.setProperty('--a3', a3);
+  const img = document.querySelector('.webstage .ws-img');
+  if (img) {
+    img.style.backgroundImage = `url("${def.img || '/static/hero_banner.webp'}")`;
+    if (isParty) { img.style.backgroundPosition = '50% 25%'; img.style.backgroundSize = 'auto 118%'; img.style.filter = 'saturate(1.3) brightness(.9)'; }
+    else { img.style.backgroundPosition = '77% 88%'; img.style.backgroundSize = 'auto 125%'; img.style.filter = 'saturate(1.45) blur(1.1px) brightness(.97)'; }
+  }
+  engine.setThemeColors(hexToInt(a1), hexToInt(a2), hexToInt(a3));
 }
 
 function applySettings() {
@@ -880,6 +937,7 @@ function applySettings() {
   const s = state.settings || {};
   applyScene(state.scene || s.scene || 'neon');
   try { engine.applyMusic(s.music || { enabled: false, source: 'off' }); } catch (err) { console.warn('[music]', err); }
+  try { engine.setCamera(s.camera || 'auto'); } catch { /* ignore */ }
   $('stage-title').textContent = state.title || s.title || 'SÀN NHẢY 3D · AU3D.LIVE';
   $('stage-subtitle').textContent = state.subtitle || s.subtitle || '';
   const handle = (s.handle || state.username || 'au3dlive').replace(/^@+/, '');
@@ -996,7 +1054,8 @@ function startPoll() {
 
 // ── khởi động ──
 (async () => {
-  applyScene('neon');
+  await loadStages();
+  applyScene('mix');
   let first = null;
   try { const r = await fetch('/api/live/state', { cache: 'no-store' }); first = (await r.json())?.state || null; } catch { /* ignore */ }
   if (first) { state = first; applySettings(); renderQueue(); }

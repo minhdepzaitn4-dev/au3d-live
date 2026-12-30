@@ -1034,6 +1034,11 @@ const server = http.createServer(async (req, res) => {
         if (fetched?.buf) return sendBin(res, 200, fetched.buf, fetched.contentType || MIME[path.extname(p).toLowerCase()] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600' });
         return sendText(res, 404, 'Not Found');
       }
+      // Trang tĩnh clone từ web (/huong-dan, /phoi-do, /san-party…): public/<slug>/index.html
+      if (!path.extname(p) && safeRel) {
+        const dirIndex = path.resolve(PUBLIC_DIR, safeRel, 'index.html');
+        if (dirIndex.startsWith(PUBLIC_DIR + path.sep) && serveFile(req, res, dirIndex, { cache: 'no-cache' })) return;
+      }
       // SPA fallback (đường dẫn không có đuôi file)
       if (!path.extname(p)) {
         if (serveFile(req, res, path.join(PUBLIC_DIR, 'index.html'), { cache: 'no-cache' })) return;
