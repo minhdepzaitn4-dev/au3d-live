@@ -1,0 +1,32 @@
+{
+  "origin": "https://au3d.live",
+  "at": "2026-12-30T15:31:55.247Z",
+  "seconds": 46,
+  "stats": {
+    "ok": 45,
+    "skip": 4,
+    "fail": 0,
+    "bytes": 6741228,
+    "byKind": {
+      "r": {
+        "ok": 3,
+        "skip": 2,
+        "fail": 0,
+        "bytes": 15400
+      },
+      "m": {
+        "ok": 21,
+        "skip": 1,
+        "fail": 0,
+        "bytes": 6663532
+      },
+      "thumb": {
+        "ok": 21,
+        "skip": 1,
+        "fail": 0,
+        "bytes": 62296
+      }
+    }
+  },
+  "fails": []
+}

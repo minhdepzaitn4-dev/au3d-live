@@ -1,0 +1,46 @@
+{
+  "origin": "https://au3d.live",
+  "at": "2026-12-30T15:48:53.757Z",
+  "files": 84,
+  "stats": {
+    "ok": 1,
+    "skip": 75,
+    "fail": 8,
+    "bytes": 86283
+  },
+  "fails": [
+    [
+      "/favicon-32.png",
+      404
+    ],
+    [
+      "/apple-touch-icon.png",
+      404
+    ],
+    [
+      "/manifest.webmanifest",
+      404
+    ],
+    [
+      "/site.webmanifest",
+      404
+    ],
+    [
+      "/static/look-",
+      404
+    ],
+    [
+      "/static/stage-",
+      404
+    ],
+    [
+      "/static/portrait-U",
+      404
+    ],
+    [
+      "/static/signature-",
+      404
+    ]
+  ],
+  "seconds": 1
+}

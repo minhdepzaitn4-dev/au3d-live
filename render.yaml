@@ -1,0 +1,25 @@
+# Render Blueprint — deploy nhanh bằng "New → Blueprint" trỏ tới repo GitHub chứa thư mục này.
+# Hoặc dùng script tự động: node scripts/deploy-render.mjs
+services:
+  - type: web
+    name: au3d-live
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: node backend/server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.11.0
+      - key: NODE_ENV
+        value: production
+      - key: AU3D_ORIGIN
+        value: https://au3d.live
+      - key: AU3D_ORIGIN_ASSETS
+        value: "1"
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASS
+        sync: false

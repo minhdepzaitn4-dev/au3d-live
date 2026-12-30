@@ -1,0 +1,296 @@
+# AU3D Server — bản clone tự host của https://au3d.live + Admin quản lý TikTok LIVE & màn hình phát live
+
+Đây là **server riêng** cho website mix đồ Audition 3D **au3d.live**:
+
+- **Trang web clone** chạy hoàn toàn trên máy/server của bạn: `http://localhost:8080/` — giao diện gốc (mix đồ 3D, bộ đồ phối sẵn, mã đồ, ảnh/video, Premium FX…) + backend Node.js tự dựng (không cần Python, không cần database).
+- **Tài khoản 3D (GLB) được tải & cache tự động**: server đóng vai trò "origin" mới, tự tải model/rig/ảnh từ au3d.live khi người dùng mở web lần đầu rồi phục vụ lại offline (đúng giao thức mã hoá `AU3D / session / ticket / ChaCha20` của client gốc nên **không phải sửa code frontend**).
+- **Admin** `/admin`: quản lý **kết nối TikTok LIVE** (username, API key, trạng thái, lỗi, tự kết nối lại) và **màn hình phát live** `/stage` (1080×1920 cho OBS / TikTok LIVE Studio) — cài đặt cảnh nền, tiêu đề, số nhân vật, hiệu ứng, xem trước, gửi thử sự kiện, nhân vật trên sân, mã đồ, cài đặt website, upload code, đồng bộ lại từ au3d.live.
+- **Tự động hoá**: `setup.mjs` (cài thư viện → tải giao diện → tải danh mục → tải tài nguyên 3D lõi → tạo config), `start.cmd` / `start.sh` (một lệnh chạy tất cả), `pack.mjs` (đóng gói ZIP để upload lên VPS), trang **Cập nhật code** trong admin (upload ZIP / file đơn, tự backup bản cũ).
+
+> ⚠ **Lưu ý bản quyền:** toàn bộ asset 3D, hình ảnh, tên trang phục, thương hiệu AU3D thuộc bản quyền của **au3d.live và các nhà phát hành gốc (Audition)**. Bản clone này chỉ dùng cho mục đích **cá nhân / học tập / thử nghiệm**. Không phân phối lại công khai, không thương mại hoá khi chưa được phép. Nếu triển khai công khai hãy thay asset/thương hiệu bằng nội dung bạn có quyền sử dụng.
+
+---
+
+## 1. Chạy nhanh
+
+**Yêu cầu:** Node.js ≥ 20 (đã kiểm thử với Node 26), Internet cho lần chạy đầu (để tải tài nguyên còn thiếu), ~2 GB đĩa trống (thư mục hiện tại ~150 MB + cache phát sinh ~150–300 MB khi dùng).
+
+```powershell
+cd au3d-server
+
+# Cách 1: một lệnh (Windows) — tự cài thư viện + setup nếu thiếu rồi chạy server
+start.cmd
+
+# Cách 2: thủ công
+node scripts/setup.mjs       # tự động dựng toàn bộ (có resume — chạy lại bao nhiêu lần cũng được)
+node backend/server.mjs      # chạy server (hoặc: npm start)
+```
+
+Linux / macOS: `bash start.sh` (hoặc `node scripts/setup.mjs && node backend/server.mjs`).
+
+Sau khi chạy:
+
+| Màn hình | Địa chỉ | Ghi chú |
+| --- | --- | --- |
+| **Trang web (clone au3d.live)** | <http://localhost:8080/> | Mix đồ 3D, bộ đôi, mã đồ, Premium FX, phối sẵn… |
+| **Admin** | <http://localhost:8080/admin> | Tài khoản mặc định: **admin / admin123** (đổi trong `config.json` hoặc tab *Cập nhật code*) |
+| **Màn hình phát LIVE** | <http://localhost:8080/stage> | OBS Browser Source **1080×1920** |
+| WebSocket trạng thái | `ws://localhost:8080/ws` | `/stage` và `/admin` tự kết nối |
+
+Đổi cổng: sửa `"port"` trong `config.json` hoặc đặt biến môi trường `PORT=9000`.
+Đổi mật khẩu admin: `config.json → admin.pass` hoặc `ADMIN_USER` / `ADMIN_PASS` (ưu tiên env), hoặc đổi trực tiếp trong tab **Cập nhật code → Đổi mật khẩu admin**.
+
+---
+
+## 2. Cấu trúc thư mục
+
+```
+au3d-server/
+├─ start.cmd / start.sh        # chạy nhanh: tự cài thư viện + setup nếu thiếu → chạy server
+├─ config.json                 # cổng, origin, bật/tắt tải asset từ origin, tài khoản admin
+├─ package.json                # script + 2 phụ thuộc: tiktok-live-connector, ws
+├─ scripts/
+│  ├─ setup.mjs                # dựng server tự động (idempotent): libs → site → data → asset lõi → config
+│  ├─ mirror-site.mjs          # tải HTML/JS/CSS/ảnh/video/three.js của au3d.live về public/
+│  ├─ mirror-data.mjs          # chụp /api/config, catalog (64k item), sub lọc, bộ đôi, mã mẫu → data/
+│  ├─ mirror-assets.mjs        # tải trước GLB/thumb vào assets-cache/ (--core | --thumbs | --models | --all)
+│  └─ pack.mjs                 # đóng gói mã nguồn + public + data → dist/au3d-server-<ngày>.zip
+├─ backend/
+│  ├─ server.mjs               # HTTP server: static + API website + API admin + WebSocket /ws
+│  ├─ lib/
+│  │  ├─ catalog.mjs           # tìm kiếm/lọc catalog, random bộ đồ, bộ đôi
+│  │  ├─ origin.mjs            # kết nối au3d.live gốc: session/ticket, tải & giải mã GLB, thumb, face-fx
+│  │  ├─ crypto-au3d.mjs       # mã hoá/giải mã phong bì AU3D (ChaCha20 + SHA-256)
+│  │  ├─ assets.mjs            # phiên 3D, cấp vé, đóng gói tài nguyên trả cho trình duyệt
+│  │  ├─ auth.mjs              # đăng ký/đăng nhập cục bộ (scrypt + cookie phiên)
+│  │  ├─ fx.mjs                # kho hiệu ứng Premium theo tiktok_id (bảng tên, vòng chân, sân Party)
+│  │  ├─ live.mjs              # bộ máy LIVE: kết nối TikTok, xử lý chat/quà/tim, sân khấu, hàng chờ, giả lập
+│  │  ├─ unzip.mjs             # đọc ZIP thuần Node (cho upload code)
+│  │  └─ jsonstore.mjs         # đọc/ghi JSON an toàn
+│  ├─ live/tiktok.mjs          # TikTokSource (tiktok-live-connector 2.5.0) — chỉ đọc sự kiện LIVE
+│  ├─ admin/index.html         # giao diện Admin (một file, không build)
+│  └─ stage/index.html         # màn hình phát LIVE 1080×1920 (một file, không build)
+├─ public/                     # website au3d.live đã mirror (index.html, static/…)
+├─ data/
+│  ├─ config.json, portal-meta.json, mat-fx.json, fx-config.json   # snapshot API gốc
+│  ├─ catalog/<gender>__<slot>.json          # toàn bộ item theo giới tính × ô đồ
+│  ├─ catalog/subs/<gender>__<slot>__<sub>.json  # thứ tự oid theo bộ lọc sub
+│  ├─ couples/sets.json + couples/subs/*.json    # 1.483 bộ đôi + sub
+│  ├─ codes-seed.json          # vài mã công khai mẫu
+│  ├─ db.json                  # DỮ LIỆU THAY ĐỔI: mã đồ, tài khoản, fx, cài đặt site, cài đặt live
+│  ├─ backups/                 # bản sao lưu file cũ mỗi lần upload code
+│  └─ mirror-*.log/json        # nhật ký đồng bộ
+└─ assets-cache/               # cache tài nguyên tải từ origin
+   ├─ raw/m/<oid>.glb          # model 3D thô (đã giải mã)
+   ├─ raw/r/<rig>.glb          # rig nhân vật (rig_female, rig_male, studio_poses…)
+   ├─ raw/a/<anim>.glb         # animation (nếu có)
+   ├─ thumbs/<oid>.webp        # ảnh thu nhỏ item
+   └─ face-fx/<oid>__<variant> # hiệu ứng khuôn mặt
+```
+
+---
+
+## 3. Cách hoạt động
+
+### 3.1. Frontend gốc, không sửa code
+
+`mirror-site.mjs` tải nguyên xi `index.html`, `/static/*.js|css`, three.js, ảnh, video… về `public/`. Server phục vụ file tĩnh, hỗ trợ `Range` (tua video), ETag, SPA fallback (`/huong-dan`, `/phoi-do`, `/mix?code=…` → `index.html`).
+File tĩnh nào chưa mirror mà trình duyệt gọi (vd `/static/signature-*.webp`) sẽ được server tải bù từ au3d.live và lưu vào `public/`.
+
+### 3.2. Giao thức tài nguyên 3D AU3D
+
+Client gốc (`static/au3d-client.js`) hoạt động như sau:
+
+1. `POST /api/session` → server tạo khoá phiên `k` (32 byte base64) + cookie `au_sid`.
+2. `POST /api/ticket {oids, rigs, anims}` → server cấp vé dạng `<exp>.<hmac>` cho từng tài nguyên.
+3. `GET /api/m/<oid>?t=<vé>` (model), `/api/r/<rig>` (rig), `/api/a/<anim>` → server trả **phong bì AU3D**: header 24 byte + ciphertext ChaCha20; khoá = `SHA256(sessionKey || ":m:<oid>:<f>")`, nonce = header[8..20], counter = 1.
+
+Server này **cài đúng giao thức đó** (`backend/lib/assets.mjs`, `crypto-au3d.mjs`). Khi trình duyệt hỏi một model chưa có trong `assets-cache/raw/m/`, server liên hệ au3d.live gốc (`origin.mjs`): xin session + ticket của origin → tải phong bì → giải mã về GLB thô → lưu cache → **mã hoá lại bằng phiên/vé của chính server** rồi trả về. Vì vậy:
+
+- Model tải một lần, các lần sau phục vụ tức thì từ đĩa, không phụ thuộc mạng.
+- Có thể tắt hẳn liên hệ origin: `config.json → "originAssets": false` (hoặc env `AU3D_ORIGIN_ASSETS=0`) — khi đó chỉ dùng những gì đã cache.
+- Origin có giới hạn tần suất (HTTP 429): `origin.mjs` tôn trọng `Retry-After` và tự thử lại; các script mirror cũng tự giới hạn tốc độ (`MIRROR_RPS`, mặc định 3 req/giây).
+
+### 3.3. API website đã cài đặt cục bộ
+
+| Endpoint | Cài đặt |
+| --- | --- |
+| `GET /api/config` | snapshot `data/config.json` (slot_states, counts, starters, subcats…) |
+| `GET /api/portal/meta` | snapshot gốc **trộn** cài đặt admin (thương hiệu, hero, banner LIVE, thông báo, bảo trì, trạng thái tab) |
+| `GET /api/mat-fx` | snapshot `data/mat-fx.json` |
+| `GET /api/catalog` | lọc theo `gender, slot, sub, q, page, limit` (≤ 48) từ catalog cục bộ |
+| `GET /api/random` | phối ngẫu nhiên `{face, wing, set, top, pants, hair, shoes}` theo `gender`, `use_set` |
+| `GET /api/couple_sets`, `/api/couple_sets/random` | 1.483 bộ đôi + sub `cuoi, new, doi, hoanggia, noel, cute, hocsinh, cotrang` |
+| `POST /api/codes` | tạo mã 4 ký tự (đơn hoặc bộ đôi `male_slots`/`female_slots`), lưu `db.json` |
+| `GET /api/codes/recent_public`, `/by_user/:id`, `GET/DELETE /api/codes/:code` | kho mã đồ cục bộ (hits, xoá theo `tiktok_id`) |
+| `GET /api/thumb/:oid`, `/api/face-fx/:oid/:variant` | cache ảnh/webp, tải bù từ origin khi thiếu |
+| `POST /api/session`, `POST /api/ticket`, `GET /api/m|r|a/:id` | giao thức AU3D ở trên |
+| `POST /api/auth/register|login|logout`, `GET /api/auth/me`, `GET /api/auth/support` | tài khoản cục bộ (username + mật khẩu ≥ 10 ký tự; **không cần xác minh TikTok**) |
+| `GET /api/fx/config`, `GET /api/fx/user/:id`, `POST /api/fx/claim|equip|party-message|ring-name|plate-name` | kho FX theo `tiktok_id` (chế độ open beta: mọi hiệu ứng dùng miễn phí) |
+| `GET /api/premium` (+ header `X-Mix-Time`) | gói trả phí tắt giống bản gốc (`open_beta: true, paid_mode: false`) |
+| `GET /api/media/photos|videos` | kho cá nhân (trả danh sách trống khi chưa có ảnh lưu trên server) |
+| `GET/POST /api/dance/*` | trả 403 "tạm bảo trì / sắp ra mắt" — **giống bản gốc hiện tại** (tab Biên đạo đang `soon`) |
+| `GET /api/live/state` | trạng thái LIVE công khai cho `/stage` |
+| `* /api/*` khác (GET) | chuyển tiếp sang au3d.live và cache 5 phút; không có mạng → 404 |
+
+### 3.4. Bộ máy LIVE & màn hình `/stage`
+
+`backend/lib/live.mjs` + `backend/live/tiktok.mjs` dùng **tiktok-live-connector 2.5.0** (chỉ đọc sự kiện LIVE, không gửi gì lên TikTok):
+
+- Khán giả **bình luận `#MÃ`** (mã đồ tạo trên web, VD `#PGUV`) → nhân vật xuất hiện/diễn viên đổi đúng bộ đồ đó (bộ đôi tự chọn phần Nam/Nữ; gõ kèm `nam`/`nữ` để chọn).
+- Bình luận **`random`** / `rand` / `đổi đồ` → lên sàn với bộ đồ ngẫu nhiên mới. Bình luận thường (khi bật *Bình luận tự lên sàn*) → lên sàn với bộ ngẫu nhiên.
+- **Quà tặng**: cộng xu, XP, hiện banner quà + pháo giấy + tim bay trên `/stage`; **thả tim**: bắn tim; **theo dõi / chia sẻ / vào phòng**: cập nhật thống kê & feed.
+- Sàn đầy (`maxChars`, 1–12) → nhân vật vào **hàng chờ**, tự lên khi có suất trống; nhân vật không hoạt động quá `idleMinutes` phút tự rời sân.
+- Khi kênh **chưa lên sóng** hoặc rớt mạng: trạng thái "Chờ lên sóng"/"Đang kết nối lại…" và tự thử lại (15s / 60s / 30s).
+- `/stage` là trang tĩnh 1080×1920 (tự co giãn theo khung), kết nối WebSocket `/ws` (có HTTP poll dự phòng), vẽ: header thương hiệu + LIVE + người xem, tiêu đề, thẻ nhân vật (avatar, tên, LV, mã đồ, **ảnh 6 món đồ** lấy từ `/api/thumb`), banner hiệu ứng, khung bình luận, hàng chờ, thống kê phiên. 4 cảnh nền: `neon`, `gold`, `ocean`, `sunset`.
+
+---
+
+## 4. Admin `/admin` — hướng dẫn sử dụng
+
+Đăng nhập bằng tài khoản trong `config.json` (mặc định `admin` / `admin123`).
+
+| Tab | Chức năng |
+| --- | --- |
+| **📊 Tổng quan** | Thẻ trạng thái (kết nối TikTok, người xem, nhân vật trên sân, kim cương/quà), kết nối nhanh, thống kê phiên (bình luận, tim, theo dõi, chia sẻ, vào phòng), **thử nhanh** mọi loại sự kiện không cần LIVE, feed sự kiện, link nhanh kèm nút chép. |
+| **🎵 TikTok LIVE** | Nhập username kênh đang LIVE (không cần `@`) + Euler Stream API key (tuỳ chọn) → **Kết nối LIVE** / **Ngắt kết nối**; xem trạng thái, username, người xem, thời điểm bắt đầu, thời gian thử lại, lỗi gần nhất, nhật ký sự kiện. |
+| **📺 Màn hình LIVE** | Xem trước 9:16 ngay trong admin (iframe `/stage`), link cho OBS (nút chép, nút dùng localhost), cài đặt cảnh nền, số nhân vật tối đa, tiêu đề/phụ đề, bật/tắt khung bình luận/quà/người xem/hàng chờ, **bình luận/vào phòng/tặng quà tự lên sàn**, thời gian tự rời sân, nút **Dọn sạch sân**. |
+| **🕺 Nhân vật & Sân khấu** | Thêm nhân vật thủ công (tên, TikTok ID, mã đồ tuỳ chọn, giới tính); danh sách nhân vật trên sân (LV, XP, xu, tên bộ đồ) kèm nút **Mời rời**; hàng chờ kèm nút **Lên sân**; gửi bình luận/quà/vào phòng/hiệu ứng thử. |
+| **#️⃣ Mã đồ** | Tìm kiếm, chép mã, xem loại (đơn/bộ đôi), TikTok ID, lượt xem, thời gian tạo; xoá mã. |
+| **🌐 Cài đặt Website** | Đổi tên thương hiệu, tiêu đề/mô tả hero, TikTok handle; bật banner **Đang LIVE** + popup LIVE + số người xem + lời nhắn; thanh thông báo; **chế độ bảo trì**; trạng thái từng tab (`Hoạt động / Sắp ra mắt / Bảo trì / Ẩn`). Lưu là trang chủ đổi ngay (không cần khởi động lại). |
+| **📦 Cập nhật code** | Upload **ZIP** hoặc **file đơn** vào `public/` (tự backup file cũ vào `data/backups/<thời-gian>/`, chặn ZIP-slip), nút **Đồng bộ lại từ au3d.live** (giao diện / danh mục / tài nguyên lõi — chạy nền, xem nhật ký), đổi mật khẩu admin. |
+
+### Quy trình lên LIVE điển hình
+
+1. Mở TikTok trên điện thoại → phát LIVE từ tài khoản của bạn (VD `@tenkenh`).
+2. Vào **Admin → TikTok LIVE** → nhập `tenkenh` → **Kết nối LIVE**. Khi trạng thái chuyển "Đang LIVE" là hệ thống đã nhận bình luận/quà/tim.
+3. Trong **OBS / TikTok LIVE Studio**: thêm nguồn **Browser** → URL `http://localhost:8080/stage` → kích thước **1080×1920**.
+4. Khán giả vào web (nếu bạn mở máy cho mạng LAN: `http://<IP-máy>:8080/`), mix đồ → **Tạo mã LIVE** → bình luận `#MÃ` trên LIVE → nhân vật xuất hiện trên `/stage`.
+5. Tinh chỉnh cảnh nền, tiêu đề, số suất trong **Admin → Màn hình LIVE**.
+
+> Nếu không có TikTok LIVE để thử, dùng các nút **Thử nhanh** ở tab Tổng quan hoặc tab Nhân vật: `random`, `#MÃ`, tặng quà, thả tim, hiệu ứng…
+
+### Lưu ý khi kết nối TikTok
+- `tiktok-live-connector` cần kênh **đang thực sự LIVE** và username đúng; nếu bị giới hạn ký kết nối (Euler Stream) hãy thêm **API key** (lấy tại eulerstream.com) vào ô API key.
+- Server chỉ đọc dữ liệu công khai của LIVE, không đăng nhập, không gửi bình luận/quà.
+- Nếu kênh chưa lên sóng, admin hiện "Chờ lên sóng" và tự thử lại mỗi 15 giây; khi kết nối được sẽ tự chuyển "Đang LIVE".
+
+---
+
+## 5. Đồng bộ & tài nguyên (tự động / thủ công)
+
+```powershell
+node scripts/setup.mjs                 # tất cả (bỏ qua phần đã có)
+node scripts/mirror-site.mjs           # chỉ giao diện tĩnh  (~20 MB, vài giây)
+node scripts/mirror-data.mjs           # chỉ dữ liệu         (~30–40 MB JSON, vài phút vì bị giới hạn tốc độ)
+node scripts/mirror-assets.mjs --core  # tài nguyên lõi: rig + đồ khởi đầu + thumb (~150 MB, 1–3 phút)
+node scripts/mirror-assets.mjs --thumbs# toàn bộ ~68k ảnh thu nhỏ (~300–500 MB)
+node scripts/mirror-assets.mjs --models# toàn bộ model 3D (RẤT lớn — nhiều GB, tuỳ chọn)
+```
+
+- `mirror-data.mjs` có resume theo từng bảng; bị 429 sẽ tự nghỉ `Retry-After` (hoặc 20s) rồi làm tiếp. Có thể chỉnh tốc độ: `MIRROR_RPS=2`.
+- `--only config,extras | catalog | subs | couples` để chạy từng phần.
+- **Không bắt buộc tải hết model**: khi người dùng chọn món nào trên web, server tự tải model món đó từ origin (nếu còn bật `originAssets`) và cache lại — giống cơ chế của backend au06 trước đây. Nếu bạn muốn bản offline 100%, hãy chạy `--all` (cần nhiều GB đĩa) hoặc dùng web một thời gian để cache dần rồi đặt `"originAssets": false`.
+- Nếu au3d.live có mẫu đồ / giao diện mới: bấm **Đồng bộ lại** trong Admin (hoặc chạy lại `mirror-data.mjs --only catalog,subs` …) — dữ liệu mới ghi đè file snapshot, mã đồ và tài khoản của bạn trong `data/db.json` **không bị ảnh hưởng**.
+
+### Cấu hình (`config.json`)
+
+```json
+{
+  "port": 8080,
+  "host": "0.0.0.0",
+  "origin": "https://au3d.live",
+  "originAssets": true,
+  "admin": { "user": "admin", "pass": "admin123" }
+}
+```
+
+Biến môi trường ghi đè: `PORT`, `HOST`, `AU3D_ORIGIN`, `AU3D_ORIGIN_ASSETS=0|1`, `ADMIN_USER`, `ADMIN_PASS`.
+
+Biến cho script mirror: `MIRROR_RPS` (mặc định 3), `MIRROR_CONCURRENCY` (3).
+
+---
+
+## 6. Upload code & triển khai lên server khác
+
+### 6.1. Upload qua Admin (không cần SSH)
+
+Tab **Cập nhật code** → chọn file `.zip` chứa code web mới (có thể để ở gốc zip: `index.html`, `static/...` hoặc trong `public/`) → **Upload & áp dụng ngay**. File cũ được sao lưu vào `data/backups/<timestamp>/`. Với file đơn (`.html .js .css .json`), nhập "thư mục đích" (vd `static`) rồi upload — file được ghi vào `public/static/<tên file>`.
+
+### 6.2. Đóng gói mang sang VPS / máy khác
+
+```powershell
+node scripts/pack.mjs            # → dist/au3d-server-<YYYYMMDD-HHmm>.zip (gồm code + public + data, KHÔNG gồm node_modules/assets-cache)
+```
+
+Trên server đích (Linux, Node ≥ 20):
+
+```bash
+unzip au3d-server-*.zip -d au3d-server && cd au3d-server
+npm install --no-audit --no-fund
+node scripts/setup.mjs        # tải bù public/data/asset lõi nếu gói thiếu
+PORT=8080 node backend/server.mjs
+# chạy nền: pm2 start backend/server.mjs --name au3d   (hoặc systemd)
+```
+
+- Mở cổng 8080 trên firewall / router nếu muốn truy cập từ Internet; nên đặt sau reverse proxy (Nginx/Caddy) có HTTPS khi public, và **đổi mật khẩu admin**.
+- `assets-cache/` không nằm trong gói pack: server tự tải lại khi cần (hoặc copy nguyên thư mục `assets-cache/` sang nếu muốn mang theo cache).
+- Có thể đặt `"originAssets": false` trên server public để chỉ phục vụ tài nguyên đã cache.
+
+---
+
+## 7. Xử lý sự cố
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| Trang chủ hiện "Đang khởi tạo Phòng Mix 3D…" mãi | Kiểm tra log server: các request `/api/m/...`, `/api/r/...` báo 404/429? Origin đang giới hạn tần suất → chờ 20–60s rồi tải lại; hoặc chạy `node scripts/mirror-assets.mjs --core`. Nếu đã tắt `originAssets` mà cache thiếu → bật lại để tải bù. |
+| Ảnh mẫu / thumbnail trắng | `/api/thumb/<oid>` cần mạng để tải lần đầu; chạy `mirror-assets.mjs --thumbs` để tải sẵn. |
+| Admin báo "Chưa đăng nhập admin" dù vừa đăng nhập | Server khởi động lại làm mất phiên admin (lưu trong RAM) → đăng nhập lại. |
+| Kết nối TikTok báo lỗi ký / SignatureRateLimit | Thêm Euler Stream API key vào ô API key ở tab TikTok LIVE (hoặc `data/db.json → live.settings.tiktokApiKey`). |
+| Kết nối TikTok báo "chưa đang LIVE" | Đúng — kênh chưa lên sóng hoặc sai username. Để trạng thái "Chờ lên sóng", hệ thống tự kết nối lại khi bạn mở LIVE. |
+| `/stage` trông khác tỉ lệ trong OBS | Đặt Browser Source đúng **1080×1920** (trang tự co giãn theo khung nên khung nào cũng hiển thị, nhưng 1080×1920 cho nét nhất). |
+| `npm install` bị chặn trên Windows PowerShell | Dùng `start.cmd` (gọi `npm.cmd`) hoặc `cmd /c npm install`. |
+| 429 khi chạy mirror | Bình thường — script tự nghỉ và làm tiếp; giảm `MIRROR_RPS=2` nếu bị nhiều. |
+
+---
+
+## 8. Giới hạn đã biết / khác biệt so với bản gốc
+
+- **Đăng nhập** đơn giản hơn bản gốc: username + mật khẩu cục bộ, không có xác minh bình luận TikTok, không gửi email khôi phục; `handle` TikTok được gán theo username.
+- **Kho ảnh/video cá nhân** trống (bản gốc lưu ảnh/video do bot LIVE tạo). Ảnh/video chụp trực tiếp trong phòng mix vẫn tải về máy bình thường (xử lý phía trình duyệt).
+- **Biên đạo 3D** đang trả "sắp ra mắt / bảo trì" giống trạng thái bản gốc hiện tại.
+- **Premium** ở chế độ open beta, không có thanh toán.
+- **Màn hình LIVE** là overlay 2D kiểu thẻ nhân vật + thông báo (không phải bot 3D nhảy như dịch vụ gốc — muốn sân khấu 3D nhảy nhót có thể tham khảo dự án `game-audition-live` trong cùng workspace).
+- Server không gửi dữ liệu lên TikTok; mọi thao tác ghi (mã đồ, tài khoản, fx, cài đặt) chỉ nằm trong `data/db.json` trên máy bạn.
+
+---
+
+## 9. Đưa lên Internet miễn phí (deploy)
+
+Chi tiết đầy đủ + từng bước lấy token: **[`deploy/DEPLOY.md`](deploy/DEPLOY.md)**. Tóm tắt:
+
+| Cách | Cần gì | Kết quả |
+| --- | --- | --- |
+| **Render.com (khuyên dùng)** | Tài khoản GitHub (token `repo`) + Render API key (không cần thẻ) | `https://<tên>.onrender.com` — HTTPS/WSS, ngủ sau 15 phút không truy cập, ổ đĩa tạm thời |
+| **Cloudflare Quick Tunnel** | Không cần gì (máy bật) | Link `https://xxx.trycloudflare.com` ngay lập tức |
+| **Oracle Cloud Always Free** | Tài khoản Oracle (xác minh thẻ) + SSH | VPS 24/7, ổ cứng bền |
+
+**Render — 1 lệnh tự động** (`scripts/deploy-render.mjs`, không cần cài git/Docker):
+
+```powershell
+cd au3d-server
+$env:GITHUB_TOKEN  = "ghp_..."      # GitHub → Settings → Developer settings → Tokens (classic) → scope: repo
+$env:RENDER_API_KEY = "rnd_..."     # Render → Account Settings → API Keys (Read & Write)
+node scripts\deploy-render.mjs
+```
+
+Script tự tạo repo GitHub công khai (`au3d-live`) + đẩy toàn bộ code/giao diện/danh mục/cache lõi (~600 file, ~55 MB) → tạo Web Service Render gói **Free** (Node 22, vùng Singapore, health check `/api/health`) → đặt env (`ADMIN_USER`, `ADMIN_PASS` mạnh tự sinh, `AU3D_ORIGIN_ASSETS=1`…) → chờ build → kiểm tra → in ra link web / admin / `/stage` + mật khẩu admin (lưu ở `data/deploy-info.json`).
+
+Sau khi online, cấu hình trên Admin rồi **chốt cấu hình vào repo** (vì đĩa Render Free là tạm thời):
+
+```powershell
+$env:LIVE_URL = "https://au3d-live.onrender.com"; $env:ADMIN_PASS = "<mật khẩu admin ở trên>"
+node scripts\bake-state.mjs --deploy     # lấy db.json từ live (bỏ users/email) → ghi data/db.json → đẩy repo → deploy lại
+```
+
+Có sẵn thêm: `Dockerfile` + `.dockerignore` (chạy bằng Docker ở bất kỳ đâu: `docker build -t au3d . && docker run -p 8080:7860 au3d`), `render.yaml` (Blueprint), `.node-version`. Endpoint kiểm tra sức khỏe: `GET /api/health`, `GET /healthz`.

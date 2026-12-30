@@ -1,0 +1,8 @@
+node_modules
+dist
+data/backups
+data/mirror-*.log
+data/deploy-info.json
+*.log
+.git
+.gitignore

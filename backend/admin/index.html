@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AU3D Admin · Quản trị TikTok LIVE</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<style>
+  :root {
+    --bg: #0b0914; --panel: #14101f; --panel2: #1b1530; --line: rgba(255,255,255,.08);
+    --text: #f1edff; --muted: #9a92b8; --pink: #ff5fae; --violet: #b47cff; --cyan: #7cecff;
+    --green: #34d399; --red: #fb7185; --amber: #fbbf24; --grad: linear-gradient(120deg, #ff5fae, #b47cff 55%, #7cecff);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(1200px 700px at 85% -10%, rgba(180,124,255,.22), transparent 60%), radial-gradient(900px 600px at -10% 110%, rgba(255,95,174,.18), transparent 55%), var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--cyan); }
+  .hidden { display: none !important; }
+
+  /* login */
+  #login-view { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 28px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .login-card .logo { font-size: 26px; font-weight: 800; letter-spacing: .5px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .login-card p { color: var(--muted); margin: 6px 0 20px; }
+  .login-card label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  .login-card input { width: 100%; margin-top: 5px; background: #0d0a18; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none; }
+  .login-card input:focus { border-color: var(--violet); }
+  .err { color: var(--red); font-size: 13px; min-height: 20px; margin-top: 8px; }
+
+  /* layout */
+  #app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+  aside { background: rgba(15,12,25,.9); border-right: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 16px; font-weight: 800; font-size: 17px; letter-spacing: .4px; }
+  .brand .dot { width: 30px; height: 30px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; color: #120a20; font-weight: 900; font-size: 13px; }
+  .brand small { display: block; font-weight: 500; font-size: 10.5px; color: var(--muted); letter-spacing: .6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; text-align: left; width: 100%; font-weight: 600; }
+  .nav-item:hover { background: rgba(255,255,255,.05); color: var(--text); }
+  .nav-item.active { background: linear-gradient(120deg, rgba(255,95,174,.2), rgba(180,124,255,.18)); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .nav-item .ico { width: 18px; text-align: center; }
+  .side-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .side-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .side-links a, .side-links button { flex: 1; text-align: center; font-size: 12px; padding: 7px 6px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--text); text-decoration: none; cursor: pointer; }
+  .side-links a:hover, .side-links button:hover { border-color: var(--violet); }
+
+  main { padding: 22px 26px 60px; min-width: 0; }
+  .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .topbar h1 { margin: 0; font-size: 21px; }
+  .topbar .sub { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .pill.on { color: var(--green); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.12); }
+  .pill.warn { color: var(--amber); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.1); }
+  .pill.err { color: var(--red); border-color: rgba(251,113,133,.4); background: rgba(251,113,133,.12); }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.on .dot { animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+
+  .grid { display: grid; gap: 14px; }
+  .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1050px) { .cols-4 { grid-template-columns: repeat(2, 1fr); } .cols-3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 700px) { #app { grid-template-columns: 1fr; } aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; } .brand { padding-bottom: 6px; } .nav-item { width: auto; } .side-foot { margin: 0; border: 0; flex-direction: row; width: 100%; } .cols-2, .cols-3, .cols-4 { grid-template-columns: 1fr; } }
+  @media (max-width: 980px) and (min-width: 701px) { .grid.cols-2 { grid-template-columns: 1fr; } }
+
+  .card { background: linear-gradient(180deg, rgba(27,21,48,.75), rgba(18,14,32,.85)); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: 0 14px 34px rgba(0,0,0,.25); min-width: 0; }
+  .card h3 { margin: 0 0 12px; font-size: 14px; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+  .card h3 small { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .stat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .stat .v { font-size: 26px; font-weight: 800; margin-top: 4px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat .s { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  label.f { display: block; margin-bottom: 11px; font-size: 12.5px; color: var(--muted); }
+  label.f input, label.f select, label.f textarea, .inp { width: 100%; margin-top: 5px; background: #0d0a18; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; outline: none; color: var(--text); }
+  label.f input:focus, label.f select:focus, label.f textarea:focus, .inp:focus { border-color: var(--violet); }
+  label.f textarea { min-height: 64px; resize: vertical; }
+  .chk { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+  .chk input { width: 16px; height: 16px; accent-color: var(--pink); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1; min-width: 0; }
+  .row > .no-grow { flex: 0 0 auto; min-width: 0; }
+  .btn { border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; background: rgba(255,255,255,.07); color: var(--text); white-space: nowrap; }
+  .btn:hover { background: rgba(255,255,255,.12); }
+  .btn.primary { background: var(--grad); color: #160a24; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { background: rgba(251,113,133,.15); color: var(--red); border: 1px solid rgba(251,113,133,.35); }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); }
+  .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 12px; line-height: 1.55; }
+  .toast { position: fixed; right: 18px; bottom: 18px; background: #1d1634; border: 1px solid var(--line); border-radius: 12px; padding: 11px 16px; z-index: 99; box-shadow: 0 16px 40px rgba(0,0,0,.5); max-width: 380px; font-size: 13px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { border-color: rgba(251,113,133,.5); color: #ffd7dd; }
+
+  .feed { list-style: none; padding: 0; margin: 0; max-height: 280px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+  .feed li { display: flex; gap: 8px; align-items: baseline; padding: 6px 9px; background: rgba(255,255,255,.03); border-radius: 8px; font-size: 12.5px; }
+  .feed .t { color: var(--muted); font-size: 11px; flex: 0 0 auto; }
+  .feed .n { font-weight: 700; color: var(--cyan); }
+  .feed .gift .n, .feed li.gift .n { color: var(--amber); }
+  .feed li.system { color: var(--muted); font-style: italic; }
+  .char-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; }
+  .char { display: flex; align-items: center; gap: 10px; padding: 9px 11px; background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 12px; }
+  .char .av { width: 38px; height: 38px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; font-weight: 800; color: #160a24; flex: 0 0 auto; overflow: hidden; }
+  .char .av img { width: 100%; height: 100%; object-fit: cover; }
+  .char .nm { font-weight: 700; }
+  .char .meta { color: var(--muted); font-size: 12px; }
+  .char .grow { flex: 1; min-width: 0; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(180,124,255,.18); color: #d9c6ff; margin-left: 4px; }
+  .tag.f { background: rgba(255,95,174,.18); color: #ffc3e3; }
+  .tag.m { background: rgba(124,236,255,.15); color: #bdf4ff; }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px 4px; text-align: center; }
+
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.tbl th { text-align: left; color: var(--muted); font-weight: 600; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  table.tbl td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.04); vertical-align: middle; }
+  .code-pill { font-family: Consolas, monospace; font-weight: 700; color: #ffd2ea; }
+
+  .stage-wrap { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .stage-wrap { grid-template-columns: 1fr; } }
+  .phone { width: 100%; max-width: 380px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: #000; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .copy-row { display: flex; gap: 8px; align-items: center; background: #0d0a18; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .copy-row code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cyan); font-size: 12.5px; }
+  pre.log { background: #08060f; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: 12px/1.5 Consolas, monospace; max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: #cfc6ee; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .sec-title { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; margin: 18px 0 8px; }
+  .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,.06); font-size: 13px; }
+  .kv:last-child { border-bottom: 0; }
+  .kv b { font-weight: 700; }
+  .kv span:first-child { color: var(--muted); }
+  .tabs-mini { display: inline-flex; background: rgba(255,255,255,.05); padding: 3px; border-radius: 10px; gap: 3px; margin-bottom: 12px; }
+  .tabs-mini button { border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .tabs-mini button.on { background: var(--grad); color: #160a24; }
+</style>
+</head>
+<body>
+
+<!-- ĐĂNG NHẬP -->
+<div id="login-view">
+  <form class="login-card" id="login-form">
+    <div class="logo">AU3D · ADMIN</div>
+    <p>Đăng nhập để quản lý kết nối TikTok LIVE và màn hình phát live.</p>
+    <label>Tài khoản<input id="login-user" autocomplete="username" value="admin" required /></label>
+    <label>Mật khẩu<input id="login-pass" type="password" autocomplete="current-password" required /></label>
+    <button class="btn primary" style="width:100%" type="submit">Đăng nhập</button>
+    <div class="err" id="login-err"></div>
+    <div class="hint">Mặc định: <b>admin / admin123</b> — đổi ngay trong <code>config.json</code> hoặc tab Cập nhật code.</div>
+  </form>
+</div>
+
+<!-- ỨNG DỤNG ADMIN -->
+<div id="app" class="hidden">
+  <aside>
+    <div class="brand"><span class="dot">AU</span><div>AU3D ADMIN<small>QUẢN TRỊ LIVE</small></div></div>
+    <button class="nav-item active" data-view="overview"><span class="ico">📊</span> Tổng quan</button>
+    <button class="nav-item" data-view="tiktok"><span class="ico">🎵</span> TikTok LIVE</button>
+    <button class="nav-item" data-view="stage"><span class="ico">📺</span> Màn hình LIVE</button>
+    <button class="nav-item" data-view="chars"><span class="ico">🕺</span> Nhân vật &amp; Sân khấu</button>
+    <button class="nav-item" data-view="codes"><span class="ico">#️⃣</span> Mã đồ</button>
+    <button class="nav-item" data-view="site"><span class="ico">🌐</span> Cài đặt Website</button>
+    <button class="nav-item" data-view="deploy"><span class="ico">📦</span> Cập nhật code</button>
+    <div class="side-foot">
+      <div class="side-links">
+        <a href="/" target="_blank">Trang web ↗</a>
+        <a href="/stage" target="_blank">Màn LIVE ↗</a>
+      </div>
+      <button class="btn ghost sm" id="logout-btn">Đăng xuất</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div><h1 id="view-title">Tổng quan</h1><div class="sub" id="view-sub">Trạng thái hệ thống</div></div>
+      <div class="spacer"></div>
+      <span class="pill" id="pill-live"><span class="dot"></span> <span id="pill-live-txt">TikTok: chưa kết nối</span></span>
+      <span class="pill" id="pill-viewers">👁 <span id="pill-viewers-txt">0</span></span>
+      <span class="pill" id="pill-stage">🕺 <span id="pill-stage-txt">0/8</span></span>
+    </div>
+
+    <!-- TỔNG QUAN -->
+    <section class="view active" id="view-overview">
+      <div class="grid cols-4">
+        <div class="card stat"><div class="k">Kết nối TikTok</div><div class="v" id="ov-conn">—</div><div class="s" id="ov-conn-sub">Chưa kết nối</div></div>
+        <div class="card stat"><div class="k">Người xem</div><div class="v" id="ov-viewers">0</div><div class="s">Trong LIVE hiện tại</div></div>
+        <div class="card stat"><div class="k">Nhân vật trên sân</div><div class="v" id="ov-chars">0</div><div class="s" id="ov-queue">Hàng chờ: 0</div></div>
+        <div class="card stat"><div class="k">Kim cương / Quà</div><div class="v" id="ov-diamonds">0</div><div class="s" id="ov-gifts">0 lượt quà</div></div>
+      </div>
+
+      <div class="grid cols-2" style="margin-top:14px">
+        <div class="card">
+          <h3>⚡ Kết nối nhanh TikTok LIVE</h3>
+          <div class="row">
+            <input class="inp" id="ov-username" placeholder="Username kênh TikTok đang LIVE (vd: au3dlive)" />
+            <button class="btn primary no-grow" id="ov-connect">Kết nối</button>
+            <button class="btn danger no-grow" id="ov-disconnect">Ngắt</button>
+          </div>
+          <p class="hint" style="margin:10px 0 0">Server chỉ <b>đọc</b> sự kiện LIVE (bình luận, quà, thả tim…) qua <code>tiktok-live-connector</code>. Khi kênh chưa lên sóng, hệ thống tự thử lại mỗi 15 giây.</p>
+          <div class="sec-title">Thống kê phiên</div>
+          <div class="kv"><span>Bình luận</span><b id="ov-comments">0</b></div>
+          <div class="kv"><span>Lượt thích</span><b id="ov-likes">0</b></div>
+          <div class="kv"><span>Theo dõi mới</span><b id="ov-follows">0</b></div>
+          <div class="kv"><span>Chia sẻ</span><b id="ov-shares">0</b></div>
+          <div class="kv"><span>Lượt vào phòng</span><b id="ov-joins">0</b></div>
+        </div>
+
+        <div class="card">
+          <h3>🧪 Thử nhanh màn hình LIVE <small>không cần TikTok</small></h3>
+          <div class="quick-grid">
+            <button class="btn" data-sim="join">👋 Khách vào phòng</button>
+            <button class="btn" data-sim="chat">💬 Bình luận thường</button>
+            <button class="btn" data-sim="code">#️⃣ Bình luận mã đồ</button>
+            <button class="btn" data-sim="random">🎲 Bình luận “random”</button>
+            <button class="btn" data-sim="gift">🎁 Tặng quà</button>
+            <button class="btn" data-sim="like">❤️ Thả tim ×30</button>
+            <button class="btn" data-sim="follow">➕ Theo dõi</button>
+            <button class="btn" data-sim="effect">🎉 Hiệu ứng thông báo</button>
+          </div>
+          <div class="sec-title">Sự kiện gần đây</div>
+          <ul class="feed" id="ov-feed"><li class="empty">Chưa có sự kiện</li></ul>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>🔗 Đường dẫn nhanh</h3>
+        <div class="grid cols-3">
+          <div><div class="hint">Trang web (bản clone)</div><div class="copy-row"><code id="url-site">/</code><button class="btn sm no-grow" data-copy-el="url-site">Chép</button><a class="btn sm ghost no-grow" href="/" target="_blank">Mở</a></div></div>
+          <div><div class="hint">Màn hình phát LIVE (OBS 1080×1920)</div><div class="copy-row"><code id="url-stage">/stage</code><button class="btn sm no-grow" data-copy-el="url-stage">Chép</button><a class="btn sm ghost no-grow" href="/stage" target="_blank">Mở</a></div></div>
+          <div><div class="hint">Admin</div><div class="copy-row"><code id="url-admin">/admin</code><button class="btn sm no-grow" data-copy-el="url-admin">Chép</button></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TIKTOK LIVE -->
+    <section class="view" id="view-tiktok">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>🎵 Kết nối kênh TikTok LIVE</h3>
+          <label class="f">Username kênh TikTok (không cần @)<input id="tt-username" placeholder="vd: au3dlive" /></label>
+          <label class="f">Euler Stream API Key (tuỳ chọn — thêm nếu bị giới hạn ký kết nối)<input id="tt-apikey" placeholder="Để trống nếu không có" autocomplete="off" /></label>
+          <div class="row">
+            <button class="btn primary" id="tt-connect">🔌 Kết nối LIVE</button>
+            <button class="btn danger" id="tt-disconnect">⛔ Ngắt kết nối</button>
+          </div>
+          <p class="hint" style="margin-top:12px">Cách dùng: mở TikTok LIVE trên điện thoại bằng tài khoản của bạn → nhập username → bấm Kết nối. Server sẽ tự theo dõi bình luận, quà tặng, thả tim và cập nhật màn hình LIVE. Nếu kênh chưa lên sóng, trạng thái sẽ là “Đang chờ lên sóng” và tự thử lại.</p>
+        </div>
+        <div class="card">
+          <h3>📡 Trạng thái kết nối</h3>
+          <div class="kv"><span>Trạng thái</span><b id="tt-st-status">—</b></div>
+          <div class="kv"><span>Username</span><b id="tt-st-user">—</b></div>
+          <div class="kv"><span>Người xem</span><b id="tt-st-viewers">0</b></div>
+          <div class="kv"><span>Bắt đầu lúc</span><b id="tt-st-since">—</b></div>
+          <div class="kv"><span>Thử lại sau</span><b id="tt-st-retry">—</b></div>
+          <div class="kv"><span>Lỗi gần nhất</span><b id="tt-st-error" style="color:var(--red);text-align:right">—</b></div>
+          <div class="sec-title">Nhật ký sự kiện LIVE</div>
+          <ul class="feed" id="tt-feed"><li class="empty">Chưa có sự kiện</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÀN HÌNH LIVE -->
+    <section class="view" id="view-stage">
+      <div class="stage-wrap">
+        <div class="card">
+          <h3>📺 Xem trước màn hình LIVE <small>tỉ lệ 9:16</small></h3>
+          <div class="phone"><iframe id="stage-preview" src="/stage" title="Màn hình LIVE"></iframe></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="stage-reload">↻ Tải lại xem trước</button>
+            <a class="btn ghost no-grow" href="/stage" target="_blank">Mở tab mới ↗</a>
+          </div>
+          <p class="hint" style="margin-top:10px">Dán link bên phải vào <b>OBS → Sources → Browser</b> (hoặc TikTok LIVE Studio) với kích thước <b>1080×1920</b>. Màn hình tự cập nhật khi có bình luận / quà / nhân vật mới.</p>
+        </div>
+
+        <div class="card">
+          <h3>🔗 Link cho OBS / TikTok LIVE Studio</h3>
+          <div class="copy-row"><code id="stage-url"></code><button class="btn sm no-grow" id="copy-stage-url">Chép link</button></div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn sm no-grow" id="stage-open-local">Dùng localhost</button>
+            <span class="hint">Nếu OBS và server cùng máy, dùng <code id="stage-url-local"></code></span>
+          </div>
+
+          <div class="sec-title">🎛 Điều khiển màn hình</div>
+          <div class="grid cols-2">
+            <label class="f">Cảnh nền (scene)<select id="ls-scene">
+              <option value="neon">🌆 Neon hồng – tím</option>
+              <option value="gold">🏆 Gold Party</option>
+              <option value="ocean">🌊 Ocean xanh</option>
+              <option value="sunset">🌅 Sunset cam – hồng</option>
+            </select></label>
+            <label class="f">Số nhân vật tối đa trên sân (1–12)<input id="ls-max" type="number" min="1" max="12" /></label>
+          </div>
+          <label class="f">Tiêu đề sân khấu<input id="ls-title" maxlength="80" /></label>
+          <label class="f">Phụ đề<input id="ls-subtitle" maxlength="200" /></label>
+          <div class="grid cols-2">
+            <div>
+              <label class="chk"><input type="checkbox" id="ls-showChat" /> Hiện khung bình luận</label>
+              <label class="chk"><input type="checkbox" id="ls-showGifts" /> Hiện khung quà tặng</label>
+              <label class="chk"><input type="checkbox" id="ls-showAudience" /> Hiện số người xem</label>
+              <label class="chk"><input type="checkbox" id="ls-showQueue" /> Hiện hàng chờ</label>
+            </div>
+            <div>
+              <label class="chk"><input type="checkbox" id="ls-autoOnComment" /> Bình luận tự lên sàn</label>
+              <label class="chk"><input type="checkbox" id="ls-autoOnJoin" /> Vào phòng tự lên sàn</label>
+              <label class="chk"><input type="checkbox" id="ls-autoOnGift" /> Tặng quà tự lên sàn</label>
+              <label class="f" style="margin-top:8px">Tự rời sân nếu không hoạt động (phút, 0 = tắt)<input id="ls-idle" type="number" min="0" max="600" /></label>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="ls-save">💾 Lưu cài đặt màn hình</button>
+            <button class="btn danger" id="ls-clear">🧹 Dọn sạch sân</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NHÂN VẬT -->
+    <section class="view" id="view-chars">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>➕ Thêm nhân vật lên sân</h3>
+          <div class="grid cols-2">
+            <label class="f">Tên hiển thị<input id="ch-nick" placeholder="vd: Bé Mây" /></label>
+            <label class="f">TikTok ID / username<input id="ch-uid" placeholder="vd: bemay" /></label>
+            <label class="f">Mã đồ (tuỳ chọn)<input id="ch-code" placeholder="vd: 3B8N" /></label>
+            <label class="f">Giới tính<select id="ch-gender"><option value="female">Nữ</option><option value="male">Nam</option></select></label>
+          </div>
+          <button class="btn primary" id="ch-add">Thêm lên sân</button>
+          <p class="hint" style="margin-top:10px">Không nhập mã đồ → nhân vật nhận bộ đồ ngẫu nhiên. Khi sàn đầy, nhân vật sẽ vào hàng chờ.</p>
+        </div>
+        <div class="card">
+          <h3>🎁 Gửi hiệu ứng / nhân vật thử</h3>
+          <label class="f">Nội dung bình luận thử<input id="sim-text" value="#3B8N" /></label>
+          <div class="row">
+            <input class="inp" id="sim-nick" placeholder="Tên khách thử" value="Khách Test" />
+            <button class="btn primary no-grow" id="sim-chat">Gửi bình luận</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="sim-gift-btn">🎁 Thử tặng quà</button>
+            <button class="btn" id="sim-join-btn">👋 Thử vào phòng</button>
+            <button class="btn" id="sim-effect-btn">🎉 Thử hiệu ứng</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid cols-2" style="margin-top:14px">
+        <div class="card">
+          <h3>🕺 Trên sân <small id="chars-count"></small></h3>
+          <div class="char-list" id="char-list"><div class="empty">Chưa có nhân vật nào trên sân</div></div>
+        </div>
+        <div class="card">
+          <h3>⏳ Hàng chờ lên sân</h3>
+          <div class="char-list" id="queue-list"><div class="empty">Hàng chờ trống</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÃ ĐỒ -->
+    <section class="view" id="view-codes">
+      <div class="card">
+        <h3>#️⃣ Quản lý mã đồ <small id="codes-count"></small></h3>
+        <div class="row" style="margin-bottom:12px">
+          <input class="inp" id="codes-q" placeholder="Tìm theo mã, tên bộ đồ, TikTok ID…" />
+          <button class="btn primary no-grow" id="codes-search">Tìm</button>
+          <button class="btn ghost no-grow" id="codes-reload">↻ Tải lại</button>
+        </div>
+        <div style="overflow:auto"><table class="tbl">
+          <thead><tr><th>Mã</th><th>Tên bộ đồ</th><th>Loại</th><th>TikTok ID</th><th>Lượt xem</th><th>Tạo lúc</th><th></th></tr></thead>
+          <tbody id="codes-tbody"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- CÀI ĐẶT WEBSITE -->
+    <section class="view" id="view-site">
+      <form id="site-form">
+        <div class="grid cols-2">
+          <div class="card">
+            <h3>🌐 Thương hiệu &amp; Trang chủ</h3>
+            <div class="grid cols-2">
+              <label class="f">Tên ngắn (brand)<input id="st-brand_short" maxlength="24" /></label>
+              <label class="f">Tên đầy đủ<input id="st-site_brand" maxlength="24" /></label>
+            </div>
+            <label class="f">Dòng giới thiệu nhỏ (eyebrow)<input id="st-hero_eyebrow" maxlength="120" /></label>
+            <label class="f">Tiêu đề lớn<input id="st-hero_title" maxlength="120" /></label>
+            <label class="f">Mô tả ngắn<textarea id="st-hero_sub" maxlength="300"></textarea></label>
+            <label class="f">TikTok handle của kênh LIVE<input id="st-tiktok_handle" maxlength="40" placeholder="vd: au3dlive" /></label>
+            <p class="hint">Tên thương hiệu, tiêu đề, mô tả và TikTok handle hiển thị trên trang chủ sẽ đổi theo các giá trị này.</p>
+          </div>
+
+          <div class="card">
+            <h3>🔴 Trạng thái LIVE &amp; Thông báo</h3>
+            <label class="chk"><input type="checkbox" id="st-live_is" /> Bật banner “Đang LIVE” trên trang chủ</label>
+            <label class="chk"><input type="checkbox" id="st-live_banner" /> Hiện popup LIVE cho khách</label>
+            <div class="grid cols-2">
+              <label class="f">Số người xem hiển thị<input id="st-live_viewers" type="number" min="0" /></label>
+              <label class="f">Chữ trên banner LIVE<input id="st-live_text" maxlength="300" /></label>
+            </div>
+            <hr style="border:0;border-top:1px solid var(--line);margin:12px 0" />
+            <label class="chk"><input type="checkbox" id="st-ann_enabled" /> Bật thanh thông báo</label>
+            <label class="f">Nội dung thông báo<input id="st-ann_text" maxlength="200" /></label>
+            <div class="grid cols-2">
+              <label class="f">Kiểu<select id="st-ann_level"><option value="promo">Khuyến mãi</option><option value="info">Thông tin</option><option value="warn">Cảnh báo</option></select></label>
+              <label class="f">Link “Xem ngay”<input id="st-ann_url" maxlength="300" placeholder="https://…" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid cols-2" style="margin-top:14px">
+          <div class="card">
+            <h3>🛠 Bảo trì &amp; Các tab</h3>
+            <label class="chk"><input type="checkbox" id="st-maint_enabled" /> Bật chế độ bảo trì (chặn khách dùng web)</label>
+            <label class="f">Lời nhắn bảo trì<textarea id="st-maint_message" maxlength="300"></textarea></label>
+            <div class="sec-title">Trạng thái các tab</div>
+            <div class="grid cols-2" id="st-tabs"></div>
+          </div>
+          <div class="card">
+            <h3>💾 Lưu cài đặt</h3>
+            <p class="hint">Cài đặt được lưu vào <code>data/db.json</code> và áp dụng ngay cho trang chủ (không cần khởi động lại).</p>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" type="submit">💾 Lưu cài đặt website</button>
+              <button class="btn ghost no-grow" type="button" id="site-reload">↻ Tải lại</button>
+              <a class="btn ghost no-grow" href="/" target="_blank">Xem trang chủ ↗</a>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- CẬP NHẬT CODE -->
+    <section class="view" id="view-deploy">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>📤 Upload code / giao diện lên server</h3>
+          <p class="hint">Chọn file <b>.zip</b> chứa code web mới (index.html, static/…) hoặc chọn 1 file đơn (<code>.html .js .css .json</code>). File cũ sẽ được sao lưu vào <code>data/backups/</code> trước khi ghi đè. File trong zip có thể nằm ở gốc hoặc trong thư mục <code>public/</code>. File đơn được lưu vào “thư mục đích” với đúng tên file đã chọn (để trống = gốc <code>public/</code>).</p>
+          <label class="f">File cần upload<input type="file" id="up-file" /></label>
+          <label class="f">Thư mục đích trong <code>public/</code> (tuỳ chọn — để trống nếu zip đã có cấu trúc, hoặc file đơn cần lưu ở gốc)<input id="up-target" placeholder="vd: static hoặc để trống" /></label>
+          <div class="row">
+            <button class="btn primary" id="up-btn">⬆️ Upload &amp; áp dụng ngay</button>
+          </div>
+          <div class="hint" id="up-result" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <h3>🔄 Đồng bộ lại từ au3d.live</h3>
+          <p class="hint">Tải bổ sung giao diện / danh mục / tài nguyên từ website gốc về server (có resume, tự giới hạn tốc độ). Dùng khi au3d.live có mẫu đồ hoặc giao diện mới.</p>
+          <div class="row">
+            <button class="btn" data-mirror="site">🌐 Đồng bộ giao diện</button>
+            <button class="btn" data-mirror="data">🗂 Đồng bộ danh mục</button>
+            <button class="btn" data-mirror="assets">🧩 Tải tài nguyên lõi</button>
+          </div>
+          <div class="sec-title">Nhật ký đồng bộ</div>
+          <pre class="log" id="mirror-log">Chọn một mục để đồng bộ…</pre>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>🔐 Đổi mật khẩu admin</h3>
+        <div class="grid cols-3">
+          <label class="f">Mật khẩu hiện tại<input id="pw-cur" type="password" autocomplete="current-password" /></label>
+          <label class="f">Mật khẩu mới (≥ 6 ký tự)<input id="pw-new" type="password" autocomplete="new-password" /></label>
+          <label class="f">&nbsp;<button class="btn" id="pw-btn" type="button" style="width:100%">Đổi mật khẩu</button></label>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtTime = (t) => t ? new Date(t).toLocaleTimeString('vi-VN') : '—';
+  const fmtDateTime = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN') : '—';
+  const fmtBytes = (n) => !n ? '0 B' : n > 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? (n / 1024).toFixed(0) + ' KB' : n + ' B';
+  let token = localStorage.getItem('au3d_admin_token') || '';
+  let live = null, site = null, overview = null, activeView = 'overview';
+  let toastTimer = 0;
+
+  function toast(msg, isErr) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+  async function api(path, opts = {}) {
+    const headers = { ...(opts.headers || {}), 'X-Admin-Token': token };
+    if (opts.body !== undefined && !(opts.body instanceof Blob) && !(opts.body instanceof ArrayBuffer) && typeof opts.body !== 'string') {
+      headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(opts.body);
+    }
+    const r = await fetch(path, { ...opts, headers });
+    let data = null;
+    try { data = await r.json(); } catch { data = { detail: 'Phản hồi không hợp lệ' }; }
+    if (r.status === 401) { showLogin(); throw new Error(data.detail || 'Phiên đăng nhập hết hạn'); }
+    if (!r.ok) throw new Error(data.detail || ('Lỗi ' + r.status));
+    return data;
+  }
+
+  // ── đăng nhập ──
+  function showLogin() { $('login-view').classList.remove('hidden'); $('app').classList.add('hidden'); }
+  function showApp() { $('login-view').classList.add('hidden'); $('app').classList.remove('hidden'); }
+  $('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('login-err').textContent = '';
+    try {
+      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: $('login-user').value.trim(), pass: $('login-pass').value }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Đăng nhập thất bại');
+      token = d.token; localStorage.setItem('au3d_admin_token', token);
+      showApp(); boot();
+    } catch (err) { $('login-err').textContent = err.message; }
+  });
+  $('logout-btn').addEventListener('click', async () => {
+    try { await api('/api/admin/logout', { method: 'POST', body: {} }); } catch {}
+    token = ''; localStorage.removeItem('au3d_admin_token'); location.reload();
+  });
+
+  // ── điều hướng ──
+  const TITLES = { overview: ['Tổng quan', 'Trạng thái hệ thống'], tiktok: ['TikTok LIVE', 'Kết nối kênh & nhật ký sự kiện'], stage: ['Màn hình LIVE', 'Xem trước & cài đặt màn hình phát live 9:16'], chars: ['Nhân vật & Sân khấu', 'Quản lý người đang có mặt trên sàn'], codes: ['Mã đồ', 'Danh sách mã đồ đã tạo trên server của bạn'], site: ['Cài đặt Website', 'Thương hiệu, banner LIVE, bảo trì, các tab'], deploy: ['Cập nhật code', 'Upload code, đồng bộ dữ liệu, đổi mật khẩu'] };
+  function setView(v) {
+    activeView = v;
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+    $('view-title').textContent = TITLES[v][0]; $('view-sub').textContent = TITLES[v][1];
+    if (v === 'codes') loadCodes();
+    if (v === 'site') refreshSite();
+    if (v === 'stage') { $('stage-preview').src = '/stage?t=' + Date.now(); }
+  }
+  document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+  // ── websocket trạng thái live ──
+  function connectWs() {
+    try {
+      const ws = new WebSocket((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/ws');
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') { live = msg.data; renderLive(); }
+        } catch {}
+      };
+      ws.onclose = () => setTimeout(connectWs, 2500);
+    } catch { setTimeout(connectWs, 3000); }
+  }
+
+  // ── hiển thị trạng thái live ──
+  function connPill() {
+    const p = $('pill-live'); const t = $('pill-live-txt');
+    p.classList.remove('on', 'warn', 'err');
+    if (!live) { t.textContent = 'TikTok: —'; return; }
+    if (live.connected) { p.classList.add('on'); t.textContent = 'TikTok LIVE: @' + live.username; }
+    else if (live.connecting) { p.classList.add('warn'); t.textContent = 'Đang kết nối @' + live.username + '…'; }
+    else if (live.waiting) { p.classList.add('warn'); t.textContent = 'Chờ @' + live.username + ' lên sóng…'; }
+    else if (live.error) { p.classList.add('err'); t.textContent = 'Lỗi kết nối TikTok'; }
+    else { t.textContent = 'TikTok: chưa kết nối'; }
+  }
+  function feedHtml(list) {
+    if (!list || !list.length) return '<li class="empty">Chưa có sự kiện</li>';
+    const icons = { chat: '💬', gift: '🎁', join: '👋', member: '👋', follow: '➕', share: '🔗', like: '❤️', live: '🔴', system: '⚙️', levelup: '⭐', queue: '⏳' };
+    return list.map(e => {
+      const name = e.nickname ? `<span class="n">${esc(e.nickname)}</span>` : '';
+      const text = e.type === 'chat' ? esc(e.text) : e.type === 'gift' ? esc(e.text) : esc(e.text || '');
+      return `<li class="${esc(e.type)}"><span class="t">${fmtTime(e.at)}</span><span>${icons[e.type] || '•'}</span><span>${name} ${text}</span></li>`;
+    }).join('');
+  }
+  function renderLive() {
+    if (!live) return;
+    connPill();
+    $('pill-viewers-txt').textContent = live.viewerCount || 0;
+    $('pill-stage-txt').textContent = (live.characters?.length || 0) + '/' + (live.settings?.maxChars || 8);
+    // tổng quan
+    $('ov-conn').textContent = live.connected ? 'ONLINE' : live.waiting ? 'CHỜ LIVE' : live.connecting ? 'ĐANG NỐI' : 'OFFLINE';
+    $('ov-conn-sub').textContent = live.connected ? '@' + live.username : live.waiting ? 'Chờ @' + live.username + ' lên sóng' : live.error || 'Chưa kết nối';
+    $('ov-viewers').textContent = live.viewerCount || 0;
+    $('ov-chars').textContent = live.characters?.length || 0;
+    $('ov-queue').textContent = 'Hàng chờ: ' + (live.queue?.length || 0);
+    const st = live.stats || {};
+    $('ov-diamonds').textContent = st.diamonds || 0;
+    $('ov-gifts').textContent = (st.gifts || 0) + ' lượt quà';
+    $('ov-comments').textContent = st.comments || 0; $('ov-likes').textContent = st.likes || 0;
+    $('ov-follows').textContent = st.follows || 0; $('ov-shares').textContent = st.shares || 0; $('ov-joins').textContent = st.joins || 0;
+    $('ov-feed').innerHTML = feedHtml(live.feed);
+    // tiktok tab
+    $('tt-st-status').textContent = live.connected ? '🟢 Đang LIVE' : live.connecting ? '🟡 Đang kết nối…' : live.waiting ? '🟡 Chờ lên sóng' : live.error ? '🔴 Lỗi' : '⚪ Chưa kết nối';
+    $('tt-st-user').textContent = live.username ? '@' + live.username : '—';
+    $('tt-st-viewers').textContent = live.viewerCount || 0;
+    $('tt-st-since').textContent = live.startedAt ? fmtTime(live.startedAt) : '—';
+    $('tt-st-retry').textContent = live.waiting ? (live.retrySeconds || 15) + ' giây' : '—';
+    $('tt-st-error').textContent = live.error || '—';
+    $('tt-feed').innerHTML = feedHtml(live.feed);
+    if (document.activeElement !== $('tt-apikey')) $('tt-apikey').placeholder = live.hasApiKey ? 'Đã lưu API key (nhập để thay mới)' : 'Để trống nếu không có';
+    renderChars();
+    // đồng bộ form cài đặt màn hình khi chưa sửa
+    if (activeView === 'stage' && !settingsDirty) fillLiveSettings();
+  }
+  function fillLiveSettings() {
+    if (!live) return; const s = live.settings || {};
+    $('ls-scene').value = s.scene || 'neon'; $('ls-title').value = s.title || ''; $('ls-subtitle').value = s.subtitle || '';
+    $('ls-max').value = s.maxChars || 8; $('ls-idle').value = s.idleMinutes ?? 20;
+    for (const k of ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];
+  }
+  let settingsDirty = false;
+  for (const id of ['ls-scene', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showChat', 'ls-showGifts', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift']) {
+    document.addEventListener('change', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
+    document.addEventListener('input', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
+  }
+
+  function renderChars() {
+    if (!live) return;
+    const chars = live.characters || [], queue = live.queue || [];
+    $('chars-count').textContent = chars.length + ' nhân vật';
+    $('char-list').innerHTML = chars.length ? chars.map(c => {
+      const ini = esc((c.nickname || '?').slice(0, 2).toUpperCase());
+      const av = c.avatar ? `<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer" />` : ini;
+      const gender = c.gender === 'male' ? '<span class="tag m">Nam</span>' : '<span class="tag f">Nữ</span>';
+      return `<div class="char"><div class="av">${av}</div><div class="grow"><div class="nm">${esc(c.nickname)} ${gender}${c.code ? `<span class="tag">#${esc(c.code)}</span>` : ''}${c.pinned ? '<span class="tag">ghim</span>' : ''}</div><div class="meta">@${esc(c.uniqueId)} · LV ${Math.floor((c.xp || 0) / 100) + 1} · ${c.xp || 0} XP · ${c.diamonds || 0} xu${c.outfitName ? ' · ' + esc(c.outfitName) : ''}</div></div><button class="btn sm danger" data-kick="${esc(c.id)}">Mời rời</button></div>`;
+    }).join('') : '<div class="empty">Chưa có nhân vật nào trên sân</div>';
+    $('queue-list').innerHTML = queue.length ? queue.map(q => `<div class="char"><div class="av">${esc((q.nickname || '?').slice(0, 2).toUpperCase())}</div><div class="grow"><div class="nm">${esc(q.nickname)} <span class="meta">@${esc(q.uniqueId)}</span></div><div class="meta">${q.gender === 'male' ? 'Nam' : 'Nữ'}${q.code ? ' · #' + esc(q.code) : ''}</div></div><button class="btn sm" data-promote="${esc(q.id)}">Lên sân</button></div>`).join('') : '<div class="empty">Hàng chờ trống</div>';
+  }
+  document.addEventListener('click', async (e) => {
+    const kick = e.target.closest('[data-kick]'); const prom = e.target.closest('[data-promote]');
+    if (kick) { try { const r = await api('/api/admin/live/character/remove', { method: 'POST', body: { id: kick.dataset.kick } }); if (r.live) { live = r.live; renderLive(); } } catch (err) { toast(err.message, true); } }
+    if (prom) { try { const r = await api('/api/admin/live/queue/promote', { method: 'POST', body: { id: prom.dataset.promote } }); if (r.live) { live = r.live; renderLive(); } } catch (err) { toast(err.message, true); } }
+  });
+
+  // ── nạp dữ liệu ──
+  async function refreshOverview() {
+    try {
+      const r = await api('/api/admin/overview');
+      overview = r; live = r.live; site = r.site;
+      renderLive();
+      const base = location.origin;
+      $('url-site').textContent = base + '/'; $('url-stage').textContent = base + '/stage'; $('url-admin').textContent = base + '/admin';
+      $('stage-url').textContent = base + '/stage'; $('stage-url-local').textContent = 'http://localhost:' + location.port + '/stage';
+      if (!$('ov-username').value && r.live?.username) $('ov-username').value = r.live.username;
+      if (!$('tt-username').value && r.live?.username) $('tt-username').value = r.live.username;
+      if (!$('ls-title').value && !settingsDirty) fillLiveSettings();
+    } catch (err) { /* 401 handled in api */ }
+  }
+  async function boot() {
+    try { await api('/api/admin/me'); } catch { return; }
+    showApp();
+    await refreshOverview();
+    setView('overview');
+    connectWs();
+    setInterval(refreshOverview, 6000);
+  }
+
+  // ── actions: kết nối TikTok ──
+  async function doConnect(username, apiKey, btn) {
+    if (!username) return toast('Nhập username TikTok trước đã.', true);
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Đang kết nối…';
+    try {
+      const r = await api('/api/admin/tiktok/connect', { method: 'POST', body: { username, apiKey: apiKey || undefined } });
+      live = r.live; renderLive(); if (r.live?.username) { $('tt-username').value = r.live.username; $('ov-username').value = r.live.username; }
+      toast('Đã gửi yêu cầu kết nối @' + username + ' — xem trạng thái bên cạnh.');
+    } catch (err) { toast(err.message, true); await refreshOverview(); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
+  $('ov-connect').addEventListener('click', () => doConnect($('ov-username').value.trim().replace(/^@/, ''), '', $('ov-connect')));
+  $('tt-connect').addEventListener('click', () => doConnect($('tt-username').value.trim().replace(/^@/, ''), $('tt-apikey').value.trim(), $('tt-connect')));
+  async function doDisconnect() { try { const r = await api('/api/admin/tiktok/disconnect', { method: 'POST', body: {} }); live = r.live; renderLive(); toast('Đã ngắt kết nối TikTok.'); } catch (err) { toast(err.message, true); } }
+  $('ov-disconnect').addEventListener('click', doDisconnect); $('tt-disconnect').addEventListener('click', doDisconnect);
+
+  // ── thử nhanh ──
+  const SIM_NAMES = ['Bé Mây', 'Tuấn Kiệt', 'Mèo Con', 'Hoàng Yến', 'Bin Zui', 'Ngọc Trâm', 'Lâm Phong', 'Thỏ Ngọc'];
+  function randNick() { const n = SIM_NAMES[Math.floor(Math.random() * SIM_NAMES.length)] + ' ' + Math.floor(10 + Math.random() * 89); return { nickname: n, uniqueId: 'sim' + Math.floor(1000 + Math.random() * 8999) }; }
+  document.querySelectorAll('[data-sim]').forEach(b => b.addEventListener('click', () => runSim(b.dataset.sim, b)));
+  async function runSim(kind, btn) {
+    const u = randNick(); let payload = { nickname: u.nickname, uniqueId: u.uniqueId };
+    if (kind === 'join') payload.type = 'join';
+    else if (kind === 'chat') { payload.type = 'chat'; payload.text = 'Xin chào sàn diễn!'; }
+    else if (kind === 'code') { payload.type = 'chat'; payload.text = '#' + (window.prompt('Nhập mã đồ để thử (VD: 3B8N):', '3B8N') || '3B8N'); }
+    else if (kind === 'random') { payload.type = 'chat'; payload.text = 'random'; }
+    else if (kind === 'gift') { payload.type = 'gift'; payload.giftName = ['Hoa hồng', 'Bắn tim', 'Cỏ bốn lá', 'Bánh vòng'][Math.floor(Math.random() * 4)]; payload.count = 1 + Math.floor(Math.random() * 5); payload.diamonds = 1 + Math.floor(Math.random() * 9); }
+    else if (kind === 'like') { payload.type = 'like'; payload.count = 30; }
+    else if (kind === 'follow') payload.type = 'follow';
+    else if (kind === 'effect') {
+      try { await api('/api/admin/live/effect', { method: 'POST', body: { title: 'THÔNG BÁO', subtitle: 'Chúc mừng @' + u.uniqueId + ' đã lên sàn!' } }); toast('Đã gửi hiệu ứng lên màn hình.'); } catch (err) { toast(err.message, true); }
+      return;
+    }
+    try { const r = await api('/api/admin/live/simulate', { method: 'POST', body: payload }); if (r.live) { live = r.live; renderLive(); } }
+    catch (err) { toast(err.message, true); }
+  }
+
+  // ── cài đặt màn hình live ──
+  $('ls-save').addEventListener('click', async () => {
+    const body = {
+      scene: $('ls-scene').value, title: $('ls-title').value, subtitle: $('ls-subtitle').value,
+      maxChars: Number($('ls-max').value), idleMinutes: Number($('ls-idle').value),
+    };
+    for (const k of ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) body[k] = $('ls-' + k).checked;
+    try { const r = await api('/api/admin/live/settings', { method: 'POST', body }); settingsDirty = false; toast('Đã lưu cài đặt màn hình LIVE.'); live = { ...live, settings: r.settings }; renderLive(); }
+    catch (err) { toast(err.message, true); }
+  });
+  $('ls-clear').addEventListener('click', async () => {
+    if (!confirm('Dọn sạch tất cả nhân vật và hàng chờ trên sân?')) return;
+    try { const r = await api('/api/admin/live/clear', { method: 'POST', body: {} }); live = r.live; renderLive(); toast('Đã dọn sạch sân.'); } catch (err) { toast(err.message, true); }
+  });
+  $('stage-reload').addEventListener('click', () => { $('stage-preview').src = '/stage?t=' + Date.now(); });
+  $('copy-stage-url').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('stage-url').textContent); toast('Đã chép link màn hình LIVE.'); } catch { prompt('Link màn hình LIVE:', $('stage-url').textContent); } });
+  $('stage-open-local').addEventListener('click', () => { $('stage-url').textContent = $('stage-url-local').textContent; });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy-el]'); if (!b) return;
+    const txt = $(b.dataset.copyEl)?.textContent || '';
+    try { await navigator.clipboard.writeText(txt); toast('Đã chép: ' + txt); } catch { prompt('Sao chép:', txt); }
+  });
+
+  // ── thêm nhân vật thủ công ──
+  $('ch-add').addEventListener('click', async () => {
+    const body = { nickname: $('ch-nick').value.trim() || 'Khách', uniqueId: $('ch-uid').value.trim() || $('ch-nick').value.trim() || 'khach', code: $('ch-code').value.trim().replace(/^#/, '').toUpperCase() || undefined, gender: $('ch-gender').value };
+    try { const r = await api('/api/admin/live/character/add', { method: 'POST', body }); live = r.live; renderLive(); $('ch-nick').value = ''; $('ch-uid').value = ''; $('ch-code').value = ''; toast('Đã thêm nhân vật lên sân.'); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  // ── thử gửi từ tab nhân vật ──
+  $('sim-chat').addEventListener('click', async () => {
+    try { const r = await api('/api/admin/live/simulate', { method: 'POST', body: { type: 'chat', nickname: $('sim-nick').value.trim() || 'Khách Test', uniqueId: 'sim' + Math.floor(1000 + Math.random() * 8999), text: $('sim-text').value } }); live = r.live; renderLive(); }
+    catch (err) { toast(err.message, true); }
+  });
+  $('sim-gift-btn').addEventListener('click', async () => {
+    try { const r = await api('/api/admin/live/simulate', { method: 'POST', body: { type: 'gift', nickname: $('sim-nick').value.trim() || 'Khách Test', uniqueId: 'sim' + Math.floor(1000 + Math.random() * 8999), giftName: 'Hoa hồng', count: 3, diamonds: 3 } }); live = r.live; renderLive(); } catch (err) { toast(err.message, true); }
+  });
+  $('sim-join-btn').addEventListener('click', async () => {
+    try { const r = await api('/api/admin/live/simulate', { method: 'POST', body: { type: 'join', nickname: $('sim-nick').value.trim() || 'Khách Test', uniqueId: 'sim' + Math.floor(1000 + Math.random() * 8999) } }); live = r.live; renderLive(); } catch (err) { toast(err.message, true); }
+  });
+  $('sim-effect-btn').addEventListener('click', async () => {
+    try { await api('/api/admin/live/effect', { method: 'POST', body: { title: 'CHÚC MỪNG', subtitle: 'Party bùng nổ trên sàn diễn!' } }); toast('Đã gửi hiệu ứng.'); } catch (err) { toast(err.message, true); }
+  });
+
+  // ── mã đồ ──
+  let codesTimer = 0;
+  async function loadCodes() {
+    clearTimeout(codesTimer);
+    try {
+      const q = encodeURIComponent($('codes-q').value.trim());
+      const r = await fetch('/api/admin/codes?q=' + q, { headers: { 'X-Admin-Token': token } }).then(x => x.json());
+      if (!r.ok) throw new Error(r.detail || 'Lỗi tải mã');
+      $('codes-count').textContent = r.total + ' mã';
+      $('codes-tbody').innerHTML = r.codes.length ? r.codes.map(c => `<tr>
+        <td><span class="code-pill">#${esc(c.code)}</span> <button class="btn sm" data-copy-code="${esc(c.code)}">Chép</button></td>
+        <td>${esc(c.outfit_name || '—')}</td><td>${c.is_couple ? '💑 Bộ đôi' : c.gender === 'male' ? 'Nam' : c.gender === 'female' ? 'Nữ' : esc(c.gender)}</td>
+        <td>${c.tiktok_id ? '@' + esc(c.tiktok_id) : '—'}</td><td>${c.hits || 0}</td><td>${fmtDateTime(c.created_at)}</td>
+        <td><button class="btn sm danger" data-del-code="${esc(c.code)}">Xoá</button></td></tr>`).join('') : '<tr><td colspan="7" class="empty">Không có mã nào</td></tr>';
+    } catch (err) { $('codes-tbody').innerHTML = `<tr><td colspan="7" class="empty">${esc(err.message)}</td></tr>`; }
+  }
+  $('codes-search').addEventListener('click', loadCodes);
+  $('codes-q').addEventListener('input', () => { clearTimeout(codesTimer); codesTimer = setTimeout(loadCodes, 350); });
+  $('codes-reload').addEventListener('click', loadCodes);
+  document.addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-copy-code]'); const d = e.target.closest('[data-del-code]');
+    if (c) { try { await navigator.clipboard.writeText('#' + c.dataset.copyCode); toast('Đã chép #' + c.dataset.copyCode); } catch { prompt('Mã:', '#' + c.dataset.copyCode); } }
+    if (d) {
+      if (!confirm('Xoá mã #' + d.dataset.delCode + '?')) return;
+      try { await api('/api/admin/codes/' + encodeURIComponent(d.dataset.delCode), { method: 'DELETE' }); toast('Đã xoá mã #' + d.dataset.delCode); loadCodes(); } catch (err) { toast(err.message, true); }
+    }
+  });
+
+  // ── cài đặt website ──
+  const TAB_LABELS = { dance: 'Biên đạo 3D', shop: 'Premium', looks: 'Đồ phối sẵn', codes: 'Quản lý mã đồ', photos: 'Ảnh chụp', videos: 'Video', guide: 'Hướng dẫn' };
+  function renderTabsEditor(tabs) {
+    const box = $('st-tabs'); box.innerHTML = '';
+    for (const [k, label] of Object.entries(TAB_LABELS)) {
+      const lab = document.createElement('label'); lab.className = 'f'; lab.textContent = label;
+      const sel = document.createElement('select'); sel.id = 'st-tab-' + k;
+      for (const [v, t] of [['active', 'Hoạt động'], ['soon', 'Sắp ra mắt (SOON)'], ['maintenance', 'Bảo trì'], ['hidden', 'Ẩn']]) {
+        const o = document.createElement('option'); o.value = v; o.textContent = t; if ((tabs?.[k] || 'active') === v) o.selected = true; sel.appendChild(o);
+      }
+      lab.appendChild(sel); box.appendChild(lab);
+    }
+  }
+  function fillSite(s) {
+    $('st-brand_short').value = s.brand_short || ''; $('st-site_brand').value = s.site_brand || '';
+    $('st-hero_eyebrow').value = s.hero_eyebrow || ''; $('st-hero_title').value = s.hero_title || ''; $('st-hero_sub').value = s.hero_sub || '';
+    $('st-tiktok_handle').value = s.tiktok_handle || '';
+    const ls = s.live_session || {}; $('st-live_is').checked = !!ls.is_live; $('st-live_banner').checked = ls.banner_enabled !== false; $('st-live_viewers').value = ls.viewers || 0; $('st-live_text').value = ls.text || '';
+    const an = s.announcement || {}; $('st-ann_enabled').checked = !!an.enabled; $('st-ann_text').value = an.text || ''; $('st-ann_level').value = an.level || 'promo'; $('st-ann_url').value = an.url || '';
+    const mt = s.maintenance || {}; $('st-maint_enabled').checked = !!mt.enabled; $('st-maint_message').value = mt.message || '';
+    renderTabsEditor(s.tabs || {});
+  }
+  async function refreshSite() { try { const r = await api('/api/admin/site'); site = r.site; fillSite(site); } catch (err) { toast(err.message, true); } }
+  $('site-reload').addEventListener('click', refreshSite);
+  $('site-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const tabs = {}; for (const k of Object.keys(TAB_LABELS)) tabs[k] = $('st-tab-' + k).value;
+    const body = {
+      brand_short: $('st-brand_short').value.trim(), site_brand: $('st-site_brand').value.trim(),
+      hero_eyebrow: $('st-hero_eyebrow').value, hero_title: $('st-hero_title').value, hero_sub: $('st-hero_sub').value,
+      tiktok_handle: $('st-tiktok_handle').value.trim(),
+      live_session: { is_live: $('st-live_is').checked, banner_enabled: $('st-live_banner').checked, viewers: Number($('st-live_viewers').value) || 0, text: $('st-live_text').value },
+      announcement: { enabled: $('st-ann_enabled').checked, text: $('st-ann_text').value, level: $('st-ann_level').value, url: $('st-ann_url').value },
+      maintenance: { enabled: $('st-maint_enabled').checked, message: $('st-maint_message').value },
+      tabs,
+    };
+    try { const r = await api('/api/admin/site', { method: 'POST', body }); site = r.site; fillSite(site); toast('Đã lưu cài đặt website — trang chủ đã cập nhật.'); refreshOverview(); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  // ── upload code ──
+  $('up-btn').addEventListener('click', async () => {
+    const f = $('up-file').files?.[0];
+    if (!f) return toast('Chọn file .zip hoặc file code trước đã.', true);
+    const target = $('up-target').value.trim().replace(/^\/+|\/+$/g, '');
+    const btn = $('up-btn'); btn.disabled = true; btn.textContent = 'Đang upload…';
+    try {
+      const qs = new URLSearchParams({ name: f.name }); if (target) qs.set('target', target);
+      const r = await api('/api/admin/upload?' + qs.toString(), { method: 'POST', body: await f.arrayBuffer(), headers: { 'Content-Type': 'application/octet-stream' } });
+      $('up-result').innerHTML = `✅ Đã ghi <b>${r.files}</b> file (${fmtBytes(r.bytes)}). Bản sao lưu: <code>data/backups/${esc(r.backup)}</code>.<br>Ví dụ: ${r.sample.slice(0, 12).map(esc).join(', ')}${r.sample.length > 12 ? '…' : ''}`;
+      toast('Upload code thành công — hãy tải lại trang web để xem bản mới.');
+    } catch (err) { $('up-result').textContent = '❌ ' + err.message; toast(err.message, true); }
+    finally { btn.disabled = false; btn.textContent = '⬆️ Upload & áp dụng ngay'; }
+  });
+
+  // ── mirror ──
+  let mirrorPoll = 0;
+  async function loadMirrorLog(step) {
+    try { const r = await api('/api/admin/mirror/log?step=' + step); $('mirror-log').textContent = r.log || '(chưa có nhật ký)'; $('mirror-log').scrollTop = $('mirror-log').scrollHeight; if (r.running) pollMirror(step); } catch {}
+  }
+  function pollMirror(step) { clearTimeout(mirrorPoll); mirrorPoll = setTimeout(() => loadMirrorLog(step), 1800); }
+  document.querySelectorAll('[data-mirror]').forEach(b => b.addEventListener('click', async () => {
+    const step = b.dataset.mirror;
+    try { const r = await api('/api/admin/mirror', { method: 'POST', body: { step } }); toast(r.running ? 'Đang đồng bộ ' + step + ' — xem nhật ký bên dưới.' : 'Đồng bộ đã xong.'); loadMirrorLog(step); pollMirror(step); }
+    catch (err) { toast(err.message, true); }
+  }));
+  $('pw-btn').addEventListener('click', async () => {
+    try { const r = await api('/api/admin/password', { method: 'POST', body: { current: $('pw-cur').value, next: $('pw-new').value } }); $('pw-cur').value = ''; $('pw-new').value = ''; toast(r.note || 'Đã đổi mật khẩu.'); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  // ── khởi động ──
+  if (token) boot(); else showLogin();
+})();
+</script>
+</body>
+</html>
