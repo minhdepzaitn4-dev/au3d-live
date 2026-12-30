@@ -311,6 +311,46 @@
           </div>
         </div>
       </div>
+
+      <div class="card" id="music-card" style="margin-top:14px">
+        <h3>🎵 Nhạc nền &amp; vũ đạo <small>nhân vật bắt nhịp theo nhạc</small></h3>
+        <div class="grid cols-3">
+          <div>
+            <label class="chk"><input type="checkbox" id="ls-mu-enabled" /> Bật nhạc nền</label>
+            <label class="f">Nguồn nhạc<select id="ls-mu-source">
+              <option value="builtin">Nhạc có sẵn (beat nội bộ / bài trong máy)</option>
+              <option value="youtube">Link YouTube</option>
+              <option value="url">Link nhạc trực tiếp (mp3 / ogg / m4a)</option>
+              <option value="off">Không phát nhạc</option>
+            </select></label>
+            <label class="f">Bài có sẵn (khi chọn “Nhạc có sẵn”)<select id="ls-mu-track">
+              <option value="beat">AU3D Beat — beat synth theo BPM (luôn phát được)</option>
+              <option value="zither">Homeland Zither (nhạc instrumental trong máy)</option>
+            </select></label>
+          </div>
+          <div>
+            <label class="f">Link YouTube (dán link watch / youtu.be / shorts / live hoặc ID)<input id="ls-mu-youtube" maxlength="300" placeholder="https://www.youtube.com/watch?v=..." /></label>
+            <label class="f">Hoặc link nhạc trực tiếp (mp3 / ogg / m4a)<input id="ls-mu-url" maxlength="500" placeholder="https://.../bai-hat.mp3" /></label>
+            <div class="grid cols-2">
+              <label class="f">Nhịp BPM (60–200)<input id="ls-mu-bpm" type="number" min="60" max="200" /></label>
+              <label class="f">Âm lượng: <b id="ls-mu-volume-out">65%</b><input id="ls-mu-volume" type="range" min="0" max="100" style="padding:0" /></label>
+            </div>
+          </div>
+          <div>
+            <label class="chk"><input type="checkbox" id="ls-mu-sync" /> Vũ đạo bám theo nhạc (bắt nhịp)</label>
+            <p class="hint">
+              • Nhân vật nhảy <b>đồng bộ</b> theo đồng hồ của nhạc (cùng điệu, cùng phách); sàn &amp; đèn nhấp sáng theo từng phách (BPM).<br>
+              • <b>YouTube</b>: cần video cho phép nhúng; nếu video chặn nhúng / lỗi mạng sẽ <b>tự chuyển sang beat nội bộ</b> để nhân vật vẫn có nhạc mà nhảy.<br>
+              • Trình duyệt thường chặn tự phát: trên màn hình hiện nút <b>“🎵 Bấm để bật nhạc”</b> (OBS Browser tự phát được, không cần bấm).<br>
+              • Nhạc phát trên máy chiếu <code>/stage</code> / OBS; Admin chỉ lưu cài đặt.
+            </p>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary no-grow" id="ls-musave" type="button">💾 Lưu nhạc nền</button>
+          <span class="hint">Bấm lưu để áp dụng ngay lên màn hình LIVE (OBS không cần tải lại).</span>
+        </div>
+      </div>
     </section>
 
     <!-- NHÂN VẬT -->
@@ -384,7 +424,8 @@
             <label class="f">Tiêu đề lớn<input id="st-hero_title" maxlength="120" /></label>
             <label class="f">Mô tả ngắn<textarea id="st-hero_sub" maxlength="300"></textarea></label>
             <label class="f">TikTok handle của kênh LIVE<input id="st-tiktok_handle" maxlength="40" placeholder="vd: au3dlive" /></label>
-            <p class="hint">Tên thương hiệu, tiêu đề, mô tả và TikTok handle hiển thị trên trang chủ sẽ đổi theo các giá trị này.</p>
+            <label class="f">Ảnh hero trang chủ — hero_img_url<input id="st-hero_img_url" maxlength="400" placeholder="/static/hero_banner.webp" /></label>
+            <p class="hint">Tên thương hiệu, tiêu đề, mô tả, ảnh hero và TikTok handle hiển thị trên trang chủ sẽ đổi theo các giá trị này.</p>
           </div>
 
           <div class="card">
@@ -407,19 +448,50 @@
 
         <div class="grid cols-2" style="margin-top:14px">
           <div class="card">
-            <h3>🛠 Bảo trì &amp; Các tab</h3>
+            <h3>🛠 Bảo trì, Tester &amp; Các tab</h3>
             <label class="chk"><input type="checkbox" id="st-maint_enabled" /> Bật chế độ bảo trì (chặn khách dùng web)</label>
             <label class="f">Lời nhắn bảo trì<textarea id="st-maint_message" maxlength="300"></textarea></label>
+            <div class="grid cols-2">
+              <label class="chk" style="margin-top:6px"><input type="checkbox" id="st-tester_access" /> tester_access (chế độ tester)</label>
+              <label class="f">tester_mode<input id="st-tester_mode" maxlength="20" placeholder="(trống)" /></label>
+            </div>
             <div class="sec-title">Trạng thái các tab</div>
             <div class="grid cols-2" id="st-tabs"></div>
           </div>
           <div class="card">
             <h3>💾 Lưu cài đặt</h3>
-            <p class="hint">Cài đặt được lưu vào <code>data/db.json</code> và áp dụng ngay cho trang chủ (không cần khởi động lại).</p>
+            <p class="hint">Toàn bộ cài đặt của <b>au3d.live</b> đã được clone về đây: <code>portal/meta</code> (thương hiệu, hero, banner LIVE, thông báo, bảo trì, tab, tester) + <code>fx/config</code> (open_beta, paid_mode, giá, liên hệ) + <code>slot_states</code> (trạng thái từng ô đồ). Cài đặt lưu vào <code>data/db.json</code> và áp dụng ngay cho trang chủ + API (không cần khởi động lại).</p>
             <div class="row" style="margin-top:12px">
               <button class="btn primary" type="submit">💾 Lưu cài đặt website</button>
               <button class="btn ghost no-grow" type="button" id="site-reload">↻ Tải lại</button>
               <a class="btn ghost no-grow" href="/" target="_blank">Xem trang chủ ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid cols-2" style="margin-top:14px">
+          <div class="card">
+            <h3>🧩 Ô đồ &amp; phụ kiện <small>slot_states — trạng thái từng ô đồ trên web</small></h3>
+            <div class="grid cols-2" id="st-slots"></div>
+            <p class="hint" style="margin-top:8px">Phụ kiện (Thú cưng, Bàn DJ, Bục 3D, Xe / Cưỡi) tự bật khi ô tương ứng ở trạng thái “Hoạt động”.</p>
+          </div>
+          <div class="card">
+            <h3>💎 Hiệu ứng Premium (FX) &amp; Liên hệ</h3>
+            <div class="grid cols-2">
+              <div>
+                <label class="chk"><input type="checkbox" id="st-fx_open_beta" /> open_beta (mở miễn phí beta)</label>
+                <label class="chk"><input type="checkbox" id="st-fx_paid_mode" /> paid_mode (bật bán gói)</label>
+                <label class="f">free_trial_hours (giờ dùng thử)<input id="st-fx_free_trial_hours" type="number" min="0" max="720" /></label>
+                <label class="f">price_vnd (giá gói, VND)<input id="st-fx_price_vnd" type="number" min="0" /></label>
+                <label class="f">vip_month_vnd<input id="st-fx_vip_month_vnd" type="number" min="0" /></label>
+                <label class="f">vip_perm_vnd<input id="st-fx_vip_perm_vnd" type="number" min="0" /></label>
+              </div>
+              <div>
+                <label class="f">support_handle (kênh hỗ trợ)<input id="st-fx_support_handle" maxlength="40" placeholder="vd: au3dlive" /></label>
+                <label class="f">shop_contact_label<input id="st-fx_shop_contact_label" maxlength="60" /></label>
+                <label class="f">shop_contact_url<input id="st-fx_shop_contact_url" maxlength="300" /></label>
+                <label class="f">shop_banner_note (ghi chú đầu shop)<textarea id="st-fx_shop_banner_note" maxlength="200"></textarea></label>
+              </div>
             </div>
           </div>
         </div>
@@ -601,11 +673,22 @@
     $('ls-scene').value = s.scene || 'neon'; $('ls-title').value = s.title || ''; $('ls-subtitle').value = s.subtitle || '';
     $('ls-max').value = s.maxChars || 8; $('ls-idle').value = s.idleMinutes ?? 20;
     for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];
+    // nhạc nền
+    const mu = s.music || {};
+    $('ls-mu-enabled').checked = mu.enabled !== false;
+    $('ls-mu-source').value = mu.source || 'builtin';
+    $('ls-mu-track').value = mu.track || 'beat';
+    $('ls-mu-youtube').value = mu.youtubeUrl || '';
+    $('ls-mu-url').value = mu.url || '';
+    $('ls-mu-bpm').value = mu.bpm || 128;
+    $('ls-mu-volume').value = mu.volume ?? 65;
+    $('ls-mu-volume-out').textContent = ($('ls-mu-volume').value || 65) + '%';
+    $('ls-mu-sync').checked = mu.sync !== false;
   }
   let settingsDirty = false;
-  for (const id of ['ls-scene', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift']) {
+  for (const id of ['ls-scene', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift', 'ls-mu-enabled', 'ls-mu-source', 'ls-mu-track', 'ls-mu-youtube', 'ls-mu-url', 'ls-mu-bpm', 'ls-mu-volume', 'ls-mu-sync']) {
     document.addEventListener('change', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
-    document.addEventListener('input', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
+    document.addEventListener('input', (e) => { if (e.target && e.target.id === id) { settingsDirty = true; if (id === 'ls-mu-volume') $('ls-mu-volume-out').textContent = e.target.value + '%'; } });
   }
 
   function renderChars() {
@@ -686,16 +769,29 @@
     catch (err) { toast(err.message, true); }
   }
 
-  // ── cài đặt màn hình live ──
-  $('ls-save').addEventListener('click', async () => {
+  // ── cài đặt màn hình live + nhạc nền ──
+  async function saveLiveSettings(btn) {
     const body = {
       scene: $('ls-scene').value, title: $('ls-title').value, subtitle: $('ls-subtitle').value,
       maxChars: Number($('ls-max').value), idleMinutes: Number($('ls-idle').value),
+      music: {
+        enabled: $('ls-mu-enabled').checked, source: $('ls-mu-source').value, track: $('ls-mu-track').value,
+        youtubeUrl: $('ls-mu-youtube').value.trim(), url: $('ls-mu-url').value.trim(),
+        bpm: Number($('ls-mu-bpm').value) || 128, volume: Number($('ls-mu-volume').value), sync: $('ls-mu-sync').checked,
+      },
     };
     for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) body[k] = $('ls-' + k).checked;
-    try { const r = await api('/api/admin/live/settings', { method: 'POST', body }); settingsDirty = false; toast('Đã lưu cài đặt màn hình LIVE.'); live = { ...live, settings: r.settings }; renderLive(); }
-    catch (err) { toast(err.message, true); }
-  });
+    const old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu…'; }
+    try {
+      const r = await api('/api/admin/live/settings', { method: 'POST', body });
+      settingsDirty = false; toast('Đã lưu cài đặt màn hình LIVE + nhạc nền.'); live = { ...live, settings: r.settings };
+      fillLiveSettings(); renderLive();
+    } catch (err) { toast(err.message, true); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
+  }
+  $('ls-save').addEventListener('click', () => saveLiveSettings($('ls-save')));
+  $('ls-musave').addEventListener('click', () => saveLiveSettings($('ls-musave')));
   $('ls-clear').addEventListener('click', async () => {
     if (!confirm('Dọn sạch tất cả nhân vật và hàng chờ trên sân?')) return;
     try { const r = await api('/api/admin/live/clear', { method: 'POST', body: {} }); live = r.live; renderLive(); toast('Đã dọn sạch sân.'); } catch (err) { toast(err.message, true); }
@@ -772,30 +868,62 @@
       lab.appendChild(sel); box.appendChild(lab);
     }
   }
+  const SLOT_LABELS = { hair: 'Tóc', face: 'Mặt', top: 'Áo', pants: 'Quần', shoes: 'Giày', set: 'Bộ liền', acc_hand: 'TS tay', acc_hair: 'TS tóc', guitar: 'Guitar', wing: 'Trang sức / Cánh', ring: 'Vòng chân', pet: 'Thú cưng', dj: 'Bàn DJ', platform: 'Bục 3D', ride: 'Xe / Cưỡi' };
+  function renderSlotsEditor(states) {
+    const box = $('st-slots'); box.innerHTML = '';
+    for (const [k, label] of Object.entries(SLOT_LABELS)) {
+      const lab = document.createElement('label'); lab.className = 'f'; lab.textContent = label;
+      const sel = document.createElement('select'); sel.id = 'st-slot-' + k;
+      for (const [v, t] of [['active', 'Hoạt động'], ['maintenance', 'Bảo trì'], ['soon', 'Sắp ra mắt'], ['hidden', 'Ẩn']]) {
+        const o = document.createElement('option'); o.value = v; o.textContent = t; if ((states?.[k] || 'active') === v) o.selected = true; sel.appendChild(o);
+      }
+      lab.appendChild(sel); box.appendChild(lab);
+    }
+  }
   function fillSite(s) {
     $('st-brand_short').value = s.brand_short || ''; $('st-site_brand').value = s.site_brand || '';
     $('st-hero_eyebrow').value = s.hero_eyebrow || ''; $('st-hero_title').value = s.hero_title || ''; $('st-hero_sub').value = s.hero_sub || '';
+    $('st-hero_img_url').value = s.hero_img_url || '';
     $('st-tiktok_handle').value = s.tiktok_handle || '';
     const ls = s.live_session || {}; $('st-live_is').checked = !!ls.is_live; $('st-live_banner').checked = ls.banner_enabled !== false; $('st-live_viewers').value = ls.viewers || 0; $('st-live_text').value = ls.text || '';
     const an = s.announcement || {}; $('st-ann_enabled').checked = !!an.enabled; $('st-ann_text').value = an.text || ''; $('st-ann_level').value = an.level || 'promo'; $('st-ann_url').value = an.url || '';
     const mt = s.maintenance || {}; $('st-maint_enabled').checked = !!mt.enabled; $('st-maint_message').value = mt.message || '';
+    $('st-tester_access').checked = !!s.tester_access; $('st-tester_mode').value = s.tester_mode || '';
     renderTabsEditor(s.tabs || {});
+    renderSlotsEditor(s.slots?.states || {});
+    const f = s.fx || {};
+    $('st-fx_open_beta').checked = f.open_beta !== false; $('st-fx_paid_mode').checked = !!f.paid_mode;
+    $('st-fx_free_trial_hours').value = f.free_trial_hours ?? 24; $('st-fx_price_vnd').value = f.price_vnd ?? 0;
+    $('st-fx_vip_month_vnd').value = f.vip_month_vnd ?? 0; $('st-fx_vip_perm_vnd').value = f.vip_perm_vnd ?? 0;
+    $('st-fx_support_handle').value = f.support_handle || ''; $('st-fx_shop_contact_label').value = f.shop_contact_label || '';
+    $('st-fx_shop_contact_url').value = f.shop_contact_url || ''; $('st-fx_shop_banner_note').value = f.shop_banner_note || '';
   }
   async function refreshSite() { try { const r = await api('/api/admin/site'); site = r.site; fillSite(site); } catch (err) { toast(err.message, true); } }
   $('site-reload').addEventListener('click', refreshSite);
   $('site-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const tabs = {}; for (const k of Object.keys(TAB_LABELS)) tabs[k] = $('st-tab-' + k).value;
+    const slotStates = {}; for (const k of Object.keys(SLOT_LABELS)) slotStates[k] = $('st-slot-' + k).value;
     const body = {
       brand_short: $('st-brand_short').value.trim(), site_brand: $('st-site_brand').value.trim(),
       hero_eyebrow: $('st-hero_eyebrow').value, hero_title: $('st-hero_title').value, hero_sub: $('st-hero_sub').value,
+      hero_img_url: $('st-hero_img_url').value.trim(),
       tiktok_handle: $('st-tiktok_handle').value.trim(),
+      tester_access: $('st-tester_access').checked, tester_mode: $('st-tester_mode').value.trim(),
       live_session: { is_live: $('st-live_is').checked, banner_enabled: $('st-live_banner').checked, viewers: Number($('st-live_viewers').value) || 0, text: $('st-live_text').value },
       announcement: { enabled: $('st-ann_enabled').checked, text: $('st-ann_text').value, level: $('st-ann_level').value, url: $('st-ann_url').value },
       maintenance: { enabled: $('st-maint_enabled').checked, message: $('st-maint_message').value },
       tabs,
+      slots: { states: slotStates },
+      fx: {
+        open_beta: $('st-fx_open_beta').checked, paid_mode: $('st-fx_paid_mode').checked,
+        free_trial_hours: Number($('st-fx_free_trial_hours').value) || 0, price_vnd: Number($('st-fx_price_vnd').value) || 0,
+        vip_month_vnd: Number($('st-fx_vip_month_vnd').value) || 0, vip_perm_vnd: Number($('st-fx_vip_perm_vnd').value) || 0,
+        support_handle: $('st-fx_support_handle').value.trim(), shop_contact_label: $('st-fx_shop_contact_label').value.trim(),
+        shop_contact_url: $('st-fx_shop_contact_url').value.trim(), shop_banner_note: $('st-fx_shop_banner_note').value.trim(),
+      },
     };
-    try { const r = await api('/api/admin/site', { method: 'POST', body }); site = r.site; fillSite(site); toast('Đã lưu cài đặt website — trang chủ đã cập nhật.'); refreshOverview(); }
+    try { const r = await api('/api/admin/site', { method: 'POST', body }); site = r.site; fillSite(site); toast('Đã lưu toàn bộ cài đặt website — trang chủ + API đã cập nhật.'); refreshOverview(); }
     catch (err) { toast(err.message, true); }
   });
 

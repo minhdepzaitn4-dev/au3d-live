@@ -115,6 +115,20 @@
 
   .hidden { display: none !important; }
   .boot-note { position: absolute; z-index: 9; left: 50%; top: 360px; transform: translateX(-50%); font-size: 24px; font-weight: 700; color: rgba(255,255,255,.85); background: rgba(10,6,22,.6); padding: 10px 24px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+
+  /* nhạc nền: nút bật nhạc (khi trình duyệt chặn tự phát) + host ẩn cho YouTube */
+  #music-gate { position: absolute; z-index: 9; left: 40px; bottom: 38px; padding: 16px 28px; border-radius: 999px; border: 2px solid color-mix(in srgb, var(--a3) 70%, #fff 10%); background: linear-gradient(120deg, color-mix(in srgb, var(--a1) 88%, #000 8%), color-mix(in srgb, var(--a2) 88%, #000 8%)); color: #fff; font: 800 26px "Segoe UI", system-ui, sans-serif; cursor: pointer; box-shadow: 0 14px 36px rgba(0,0,0,.5), 0 0 34px color-mix(in srgb, var(--a1) 55%, transparent); animation: gatePulse 1.6s ease-in-out infinite; pointer-events: auto; }
+  @keyframes gatePulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+  #yt-host { position: absolute; left: -9999px; top: 0; width: 320px; height: 180px; overflow: hidden; opacity: 0; pointer-events: none; }
+  #music-badge { position: absolute; z-index: 8; left: 40px; bottom: 38px; display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; background: rgba(10,6,22,.62); border: 1px solid var(--line); backdrop-filter: blur(8px); font-size: 23px; font-weight: 700; color: rgba(255,255,255,.9); max-width: 560px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+  #music-badge b { color: var(--a3); }
+  #music-badge .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; }
+  #music-badge .eq i { width: 4px; background: var(--a1); border-radius: 2px; animation: eqBar .9s ease-in-out infinite; }
+  #music-badge .eq i:nth-child(2) { animation-delay: .2s; background: var(--a2); }
+  #music-badge .eq i:nth-child(3) { animation-delay: .4s; background: var(--a3); }
+  #music-badge .eq i:nth-child(4) { animation-delay: .1s; }
+  @keyframes eqBar { 0%,100% { height: 6px; } 50% { height: 22px; } }
+  #music-badge.paused .eq i { animation-play-state: paused; height: 6px; }
 </style>
 </head>
 <body>
@@ -151,6 +165,12 @@
     <div class="boot-note hidden" id="boot-note">Đang tải sàn nhảy 3D…</div>
 
     <div class="fx-banner" id="fx-banner"><div class="t" id="fx-title"></div><div class="s" id="fx-sub"></div></div>
+
+    <!-- nhạc nền: audio cho mp3/link trực tiếp, host ẩn cho YouTube, nút bật nhạc khi bị chặn tự phát -->
+    <audio id="music-audio" loop preload="auto"></audio>
+    <div id="yt-host" aria-hidden="true"><div id="yt-player"></div></div>
+    <button type="button" id="music-gate" class="hidden">🎵 Bấm để bật nhạc</button>
+    <div id="music-badge" class="hidden"><span class="eq"><i></i><i></i><i></i><i></i></span><span id="music-badge-txt"></span></div>
 
     <div class="bottom" id="bottom">
       <div class="side-box">
@@ -212,7 +232,229 @@ const engine = (() => {
   let danceT = 0, routineNames = [], routineClips = {}, ledTex = null, ledCanvas = null, ledCtx = null, lastLed = 0;
   const refs = { tilesMesh: null, tilesMat: null, tilesTex: null, tilesCanvas: null, rimMats: [], beams: [], beamMats: [], stars: null, starMat: null };
 
-  // ── tiện ích vẽ texture bằng canvas ──
+  // ══════════════ NHẠC NỀN (builtin beat synth / mp3 nội bộ / link trực tiếp / YouTube) ══════════════
+  const Music = (() => {
+    const audioEl = $('music-audio');
+    const gate = $('music-gate');
+    const badge = $('music-badge');
+    const badgeTxt = $('music-badge-txt');
+    let cfg = { enabled: false, source: 'off', track: 'beat', youtubeUrl: '', url: '', volume: 65, bpm: 128, sync: true };
+    let sig = '';
+    let mode = 'none';           // none | synth | audio | yt
+    let ctx = null, synthGain = null, synthTimer = 0, synthStart = 0, nextBeat = 0, beatIdx = 0;
+    let yt = null, ytReady = false, ytState = -1, ytId = '', ytApiPromise = null, ytFailedFor = '';
+    let notice = '';
+
+    function youtubeId(u) {
+      const s = String(u || '').trim();
+      if (!s) return '';
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+    function showGate(show, text) { gate.classList.toggle('hidden', !show); if (text) gate.textContent = text; }
+    function updateBadge() {
+      const on = mode !== 'none' && cfg.enabled;
+      badge.classList.toggle('hidden', !on || mode === 'yt' && !ytReady);
+      if (!on) return;
+      let name = '';
+      if (cfg.source === 'builtin') name = cfg.track === 'zither' ? 'Homeland Zither' : ('AU3D Beat · ' + (cfg.bpm || 128) + ' BPM');
+      else if (cfg.source === 'youtube') name = 'YouTube · ' + (ytId || 'video');
+      else if (cfg.source === 'url') { try { name = 'Nhạc: ' + decodeURIComponent((cfg.url.split('/').pop() || '').split('?')[0]).slice(0, 30); } catch { name = 'Nhạc ngoài'; } }
+      const playing = position().playing;
+      badge.classList.toggle('paused', !playing);
+      badgeTxt.innerHTML = `<b>♪</b> ${name}${notice ? ' · <span style="color:#fbbf24;font-weight:600">' + notice + '</span>' : ''}`;
+    }
+    // ── WebAudio synth "AU3D Beat": kick 4 phách, bass, hi-hat, clap 2-4, arp 16th ──
+    function ensureCtx() {
+      if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { ctx = new AC(); } catch { return null; } }
+      if (ctx.state === 'suspended') { try { ctx.resume().catch(() => {}); } catch { /* ignore */ } }
+      return ctx;
+    }
+    let _noise = null;
+    function noiseBuffer() {
+      if (_noise) return _noise;
+      const len = Math.floor((ctx.sampleRate || 44100) * 0.5);
+      const b = ctx.createBuffer(1, len, ctx.sampleRate); const d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      _noise = b; return b;
+    }
+    function schedBeat(t, idx) {
+      const c = ctx; const step = idx % 16, beat = idx % 4, spb = 60 / (cfg.bpm || 128);
+      // kick mỗi phách
+      { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24); o.connect(g); g.connect(synthGain); o.start(t); o.stop(t + 0.26); }
+      // hi-hat ở nhịp lẻ (8th)
+      if (step % 2 === 1) { const s = c.createBufferSource(); s.buffer = noiseBuffer(); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000; const g = c.createGain(); g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); s.connect(hp); hp.connect(g); g.connect(synthGain); s.start(t); s.stop(t + 0.06); }
+      // clap phách 2 & 4
+      if (beat === 1 || beat === 3) { const s = c.createBufferSource(); s.buffer = noiseBuffer(); const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.9; const g = c.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16); s.connect(bp); bp.connect(g); g.connect(synthGain); s.start(t); s.stop(t + 0.17); }
+      // bass
+      const bassSeq = [0, 0, 7, 0, 3, 0, 5, 7, 0, 0, 7, 0, 8, 0, 7, 5];
+      if (step % 2 === 0 || step % 8 === 7) {
+        const f = 55 * Math.pow(2, bassSeq[step] / 12);
+        const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+        o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(950, t); lp.frequency.exponentialRampToValueAtTime(240, t + spb * 0.9);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + spb * 0.95);
+        o.connect(lp); lp.connect(g); g.connect(synthGain); o.start(t); o.stop(t + spb);
+      }
+      // arp/pluck 16th
+      { const scale = [0, 3, 7, 10, 12, 10, 7, 3]; const f = 220 * Math.pow(2, (scale[step % 8] + (Math.floor(idx / 16) % 4) * 2) / 12); const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g); g.connect(synthGain); o.start(t); o.stop(t + 0.18); }
+    }
+    function stopSynthOnly() {
+      clearInterval(synthTimer); synthTimer = 0;
+      const g = synthGain; synthGain = null;
+      if (g) { try { g.gain.value = 0; } catch { /* ignore */ } setTimeout(() => { try { g.disconnect(); } catch { /* ignore */ } }, 80); }
+    }
+    function startSynth() {
+      const c = ensureCtx(); if (!c) return false;
+      stopSynthOnly();
+      synthGain = c.createGain(); synthGain.gain.value = (cfg.volume / 100) * 0.55; synthGain.connect(c.destination);
+      synthStart = c.currentTime + 0.08; nextBeat = synthStart; beatIdx = 0;
+      const pump = () => {
+        if (!ctx || !synthGain) return;
+        const now = ctx.currentTime;
+        while (nextBeat < now + 0.18) { try { schedBeat(nextBeat, beatIdx); } catch { /* ignore */ } nextBeat += (60 / (cfg.bpm || 128)) / 4; beatIdx++; }
+      };
+      pump();
+      synthTimer = setInterval(pump, 55);
+      mode = 'synth';
+      return true;
+    }
+    function synthPos() { if (!ctx || mode !== 'synth') return 0; return Math.max(0, ctx.currentTime - synthStart); }
+
+    // ── YouTube IFrame API (ẩn) ──
+    function loadYtApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve();
+      if (ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise((resolve, reject) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { try { prev && prev(); } catch { /* ignore */ } resolve(); };
+        const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+        s.onerror = () => reject(new Error('yt api'));
+        document.head.appendChild(s);
+        setTimeout(() => reject(new Error('yt api timeout')), 12000);
+      }).catch(err => { ytApiPromise = null; throw err; });
+      return ytApiPromise;
+    }
+    function killYt() { try { yt?.destroy?.(); } catch { /* ignore */ } yt = null; ytReady = false; ytState = -1; ytId = ''; }
+    async function startYoutube(id) {
+      stopAllExcept('yt');
+      try { await loadYtApi(); } catch { if (mode === 'yt') fallback('YouTube không tải được'); return; }
+      if (mode !== 'yt' || !id) return;
+      try {
+        ytId = id; ytReady = false; ytState = -1;
+        yt = new window.YT.Player('yt-player', {
+          width: 320, height: 180, videoId: id,
+          playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, iv_load_policy: 3, loop: 1, playlist: id, modestbranding: 1 },
+          events: {
+            onReady: (e) => {
+              ytReady = true;
+              try { e.target.setVolume(clamp(cfg.volume, 0, 100)); e.target.playVideo(); } catch { /* ignore */ }
+              setTimeout(() => { if (mode === 'yt' && !(ytState === 1 || ytState === 3)) showGate(true, '🎵 Bấm để bật nhạc YouTube'); }, 1300);
+              updateBadge();
+            },
+            onStateChange: (e) => {
+              ytState = e.data;
+              if (e.data === 1) showGate(false);
+              if (e.data === 0) { try { e.target.seekTo(0); e.target.playVideo(); } catch { /* ignore */ } }
+            },
+            onError: () => { if (mode === 'yt') fallback('Video không cho nhúng — dùng beat nội bộ'); },
+          },
+        });
+      } catch { fallback('Không tạo được trình phát YouTube'); }
+    }
+    // YouTube chặn nhúng / lỗi → tự chuyển sang beat nội bộ để nhân vật vẫn có nhạc mà nhảy
+    function fallback(why) {
+      notice = why || '';
+      ytFailedFor = cfg.youtubeUrl || '';
+      killYt();
+      mode = 'none';
+      const saved = cfg;
+      cfg = { ...cfg, source: 'builtin', track: 'beat' };
+      if (!startSynth()) mode = 'none';
+      cfg = saved; sig = ''; // để lần apply sau (nếu đổi cấu hình) áp dụng lại bình thường
+      updateBadge();
+    }
+    function stopAllExcept(keep) {
+      if (keep !== 'synth') stopSynthOnly();
+      if (keep !== 'audio') { try { audioEl.pause(); } catch { /* ignore */ } }
+      if (keep !== 'yt') killYt();
+    }
+    function apply(newCfg) {
+      const n = { ...cfg, ...(newCfg || {}) };
+      const nsig = JSON.stringify([!!n.enabled, n.source, n.track, n.youtubeUrl, n.url, n.bpm]);
+      const volChanged = Number(n.volume) !== Number(cfg.volume);
+      const prevSource = cfg.source;
+      cfg = n;
+      if (volChanged) {
+        if (mode === 'synth' && synthGain) synthGain.gain.value = (cfg.volume / 100) * 0.55;
+        if (mode === 'audio') audioEl.volume = clamp(cfg.volume / 100, 0, 1);
+        if (mode === 'yt' && ytReady) { try { yt.setVolume(clamp(cfg.volume, 0, 100)); } catch { /* ignore */ } }
+      }
+      if (nsig === sig && mode !== 'none') { updateBadge(); return; }
+      sig = nsig;
+      notice = '';
+      stopAllExcept('none'); mode = 'none'; showGate(false); updateBadge();
+      if (!cfg.enabled || cfg.source === 'off') return;
+      if (cfg.source === 'builtin' && cfg.track === 'zither') {
+        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1);
+        if (!/homeland-zither\.mp3$/.test(audioEl.src)) audioEl.src = '/music/homeland-zither.mp3';
+        audioEl.play().then(() => showGate(false)).catch(() => showGate(true, '🎵 Bấm để bật nhạc'));
+        updateBadge(); return;
+      }
+      if (cfg.source === 'builtin') {
+        mode = 'synth';
+        const okS = startSynth();
+        if (!okS) { mode = 'none'; showGate(true, '⚠ Thiết bị không hỗ trợ WebAudio'); }
+        else if (ctx && ctx.state === 'suspended') showGate(true, '🎵 Bấm để bật nhạc');
+        else showGate(false);
+        updateBadge(); return;
+      }
+      if (cfg.source === 'url' && /^https?:\/\//i.test(cfg.url || '')) {
+        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1); audioEl.src = cfg.url;
+        audioEl.play().then(() => showGate(false)).catch(() => showGate(true, '🎵 Bấm để bật nhạc'));
+        updateBadge(); return;
+      }
+      if (cfg.source === 'youtube') {
+        const id = youtubeId(cfg.youtubeUrl);
+        if (!id) { notice = 'Link YouTube không hợp lệ'; showGate(true, '⚠ Link YouTube không hợp lệ'); return; }
+        if (ytFailedFor && ytFailedFor === cfg.youtubeUrl) {
+          // video này đã biết không cho nhúng → dùng beat nội bộ luôn
+          notice = 'Video không cho nhúng — dùng beat nội bộ';
+          const sv = cfg; cfg = { ...cfg, source: 'builtin', track: 'beat' };
+          if (!startSynth()) mode = 'none';
+          cfg = sv; updateBadge(); return;
+        }
+        mode = 'yt'; ytId = id; showGate(true, '🎵 Bấm để bật nhạc YouTube');
+        startYoutube(id); updateBadge(); return;
+      }
+    }
+    function userGesture() {
+      showGate(false);
+      try {
+        if (mode === 'audio') { audioEl.play().catch(() => {}); }
+        else if (mode === 'yt') { try { yt?.playVideo?.(); } catch { /* ignore */ } }
+        else if (mode === 'synth' || cfg.source === 'builtin') {
+          const c = ensureCtx();
+          if (c && c.state === 'suspended') c.resume().catch(() => {});
+          if (!synthTimer && mode !== 'synth') startSynth();
+        }
+      } catch { /* ignore */ }
+    }
+    function position() {
+      if (mode === 'synth') { const playing = !!(ctx && ctx.state === 'running' && synthTimer > 0); return { pos: synthPos(), playing }; }
+      if (mode === 'audio') { const playing = !audioEl.paused && !audioEl.ended && audioEl.readyState >= 2; return { pos: audioEl.currentTime || 0, playing }; }
+      if (mode === 'yt') { if (ytReady && typeof yt?.getCurrentTime === 'function') { let p = 0; try { p = Number(yt.getCurrentTime()) || 0; } catch { p = 0; } return { pos: p, playing: ytState === 1 || ytState === 3 }; } return { pos: null, playing: false }; }
+      return { pos: null, playing: false };
+    }
+    gate.addEventListener('click', (e) => { e.stopPropagation(); userGesture(); });
+    addEventListener('pointerdown', () => { if (!gate.classList.contains('hidden')) userGesture(); }, { passive: true });
+    setInterval(() => { if (mode !== 'none') updateBadge(); }, 1500);
+    // tự thử lại phát khi người dùng quay lại tab (một số trình duyệt mở khóa audio sau tương tác)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !gate.classList.contains('hidden')) setTimeout(() => { if (mode === 'synth') { try { ctx?.resume?.(); } catch { /* ignore */ } } }, 300); });
+    return { apply, userGesture, position, get cfg() { return cfg; }, get mode() { return mode; } };
+  })();
+
   function canvasTex(w, h) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -633,15 +875,23 @@ const engine = (() => {
     requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
     const now = performance.now(), et = clock.elapsedTime;
-    danceT += dt;
 
-    // ── nhịp vũ đạo chung của cả sàn ──
+    // ── nhịp vũ đạo chung của cả sàn: bám theo NHẠC nếu nhạc đang phát (bắt nhịp), không có nhạc thì theo đồng hồ nội bộ ──
+    let mp = { pos: null, playing: false };
+    try { mp = Music.position(); } catch { /* ignore */ }
+    const musicSync = !!(mp.playing && mp.pos !== null && Music.cfg.sync !== false);
+    if (musicSync) danceT = mp.pos; else danceT += dt;
+    const bpmNow = clamp(Number(Music.cfg.bpm) || 128, 60, 200);
+    const beat = danceT * bpmNow / 60;          // số phách kể từ đầu (theo nhạc nếu có)
+    const ROUTINE_BEATS = 64;                    // 16 ô nhịp 4/4 → đổi điệu sau 64 phách (30s ở 128 BPM)
     let rName = '', tIn = 0;
     if (routineNames.length) {
-      const idx = Math.floor(danceT / ROUTINE_SEC) % routineNames.length;
+      const idx = Math.floor(beat / ROUTINE_BEATS) % routineNames.length;
       rName = routineNames[idx];
-      tIn = danceT % ROUTINE_SEC;
+      tIn = (beat % ROUTINE_BEATS) * 60 / bpmNow;
     }
+    const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
+    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, tIn, bpm: bpmNow, musicMode: Music.mode }; }
 
     for (const e of chars.values()) {
       const k = Math.min(1, dt * 5.5);
@@ -683,17 +933,17 @@ const engine = (() => {
     // ── hiệu ứng sân khấu: sàn xoay nhẹ, đèn chạy, vòng neon nhấp nháy, màn LED ──
     if (refs.tilesMesh) {
       refs.tilesMesh.rotation.z = et * 0.05;
-      refs.tilesMat.emissiveIntensity = 0.42 + 0.16 * Math.sin(et * 2.3);
+      refs.tilesMat.emissiveIntensity = 0.34 + 0.3 * beatPulse + 0.05 * Math.sin(et * 2.3); // nhấp sáng theo phách
     }
-    if (refs.rimA) { const p = 1 + 0.03 * Math.sin(et * 2.6); refs.rimA.scale.set(p, p, 1); refs.rimB.material.opacity = 0.75 + 0.25 * Math.sin(et * 1.9 + 1); }
-    if (refs.rimC) refs.rimC.material.opacity = 0.6 + 0.4 * Math.sin(et * 2.2 + 0.6);
+    if (refs.rimA) { const p = 1 + 0.05 * beatPulse + 0.02 * Math.sin(et * 2.6); refs.rimA.scale.set(p, p, 1); refs.rimB.material.opacity = 0.65 + 0.35 * beatPulse; }
+    if (refs.rimC) { refs.rimC.material.opacity = 0.5 + 0.5 * beatPulse; }
     for (const b of refs.beams) {
       const q = b.base.clone(); const sway = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(et * 0.7 + b.phase) * 0.32);
       b.group.quaternion.copy(q).multiply(sway);
-      b.mat.opacity = 0.14 + 0.09 * Math.sin(et * 1.6 + b.phase);
+      b.mat.opacity = 0.11 + 0.12 * beatPulse + 0.06 * Math.sin(et * 1.6 + b.phase);
     }
-    if (refs.stars) { refs.stars.rotation.y = et * 0.04; refs.stars.position.y = Math.sin(et * 0.5) * 0.12; }
-    if (ledTex && now - lastLed > 90) { lastLed = now; drawLed(et); }
+    if (refs.stars) { refs.stars.rotation.y = et * 0.04; refs.stars.position.y = Math.sin(et * 0.5) * 0.12; refs.stars.material.size = 0.075 + 0.03 * beatPulse; }
+    if (ledTex && now - lastLed > 90) { lastLed = now; drawLed(danceT); }
 
     if (ok) renderer.render(scene, camera);
   }
@@ -742,7 +992,7 @@ const engine = (() => {
     }
   }
 
-  return { init, setCharacters, cheer, setTheme };
+  return { init, setCharacters, cheer, setTheme, applyMusic: (m) => { try { Music.apply(m || {}); } catch (e) { console.warn('[music]', e); } } };
 })();
 
 // ───────────────────────── giao diện LIVE (không còn khung bình luận / phiên live) ─────────────────────────
@@ -758,6 +1008,7 @@ function applySettings() {
   if (!state) return;
   const s = state.settings || {};
   applyScene(state.scene || s.scene || 'neon');
+  try { engine.applyMusic(s.music || { enabled: false, source: 'off' }); } catch (err) { console.warn('[music]', err); }
   $('stage-title').textContent = state.title || s.title || 'SÀN NHẢY 3D · AU3D.LIVE';
   $('stage-subtitle').textContent = state.subtitle || s.subtitle || '';
   const handle = (s.handle || state.username || 'au3dlive').replace(/^@+/, '');

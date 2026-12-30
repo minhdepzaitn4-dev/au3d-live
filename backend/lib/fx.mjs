@@ -6,10 +6,12 @@ import { readJson } from './jsonstore.mjs';
 const KINDS = new Set(['nameplate', 'ring', 'party']);
 
 export class FxStore {
-  constructor({ dataDir, staticDir, db, save }) {
+  constructor({ dataDir, staticDir, db, save, getConfig = null }) {
     this.db = db; // db.fx = { [tiktokId]: { grants:[], equipped:{}, party_messages:{} } }
     this.save = save;
     this.config = readJson(path.join(dataDir, 'fx-config.json'), { ok: true, open_beta: true, paid_mode: false, free_trial_hours: 24, price_vnd: 200000 }) || {};
+    // cấu hình fx có thể bị ghi đè trong db.site.fx (Admin → Cài đặt Website)
+    this.getConfig = typeof getConfig === 'function' ? getConfig : () => this.config;
     this.ringById = new Map();   // slug -> ringId
     this.ringNames = new Map();  // slug -> name
     this.signatureRings = new Map();
@@ -46,14 +48,15 @@ export class FxStore {
 
   state(tiktokId) {
     const { id, u } = this._user(tiktokId);
+    const cf = this.getConfig() || this.config || {};
     return {
       ok: true,
       preview: false,
       tiktok_id: id,
       party_quick: u.party_quick || '',
-      open_beta: this.config.open_beta !== false,
-      paid_mode: !!this.config.paid_mode,
-      free_trial_hours: Number(this.config.free_trial_hours) || 24,
+      open_beta: cf.open_beta !== false,
+      paid_mode: !!cf.paid_mode,
+      free_trial_hours: Number(cf.free_trial_hours) || 24,
       party_messages: u.party_messages || {},
       vip: u.vip || { active: false, permanent: false, remaining_sec: 0 },
       grants: (u.grants || []).map(g => ({

@@ -20,6 +20,17 @@ const DEFAULT_SETTINGS = {
   idleMinutes: 20,
   feedSize: 10,
   tiktokApiKey: '',
+  // Nhạc nền cho sàn nhảy: nhân vật "bắt nhịp" theo nhạc (đồng hồ vũ đạo = thời gian phát nhạc)
+  music: {
+    enabled: true,
+    source: 'builtin',      // off | builtin | youtube | url
+    track: 'beat',          // beat (WebAudio synth 128 BPM) | zither (public/music/homeland-zither.mp3)
+    youtubeUrl: '',         // link YouTube (watch?v=…, youtu.be/…, shorts/…, live/… hoặc ID)
+    url: '',                // link nhạc trực tiếp (mp3/ogg/m4a…)
+    volume: 65,             // 0–100
+    bpm: 128,               // nhịp để bắt beat (60–200)
+    sync: true,             // vũ đạo bám theo nhạc
+  },
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -46,6 +57,7 @@ export class LiveEngine {
     this.onSettings = onSettings;
     this.onLog = onLog;
     this.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
+    this.settings.music = { ...DEFAULT_SETTINGS.music, ...(settings?.music || {}) };
     this.source = null;
     this.connected = false;
     this.connecting = false;
@@ -434,6 +446,20 @@ export class LiveEngine {
     ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift'].forEach(bool);
     num('maxChars', 1, 12); num('maxQueue', 1, 100); num('idleMinutes', 0, 600); num('feedSize', 3, 20);
     if (patch.tiktokApiKey !== undefined) s.tiktokApiKey = String(patch.tiktokApiKey || '').trim().slice(0, 300);
+    // nhạc nền & đồng bộ vũ đạo
+    if (patch.music && typeof patch.music === 'object') {
+      const cur = { ...DEFAULT_SETTINGS.music, ...(s.music || {}) };
+      const p = patch.music;
+      if (p.enabled !== undefined) cur.enabled = !!p.enabled;
+      if (p.sync !== undefined) cur.sync = !!p.sync;
+      if (p.source !== undefined && ['off', 'builtin', 'youtube', 'url'].includes(p.source)) cur.source = p.source;
+      if (p.track !== undefined) cur.track = ['beat', 'zither'].includes(p.track) ? p.track : (cur.track || 'beat');
+      if (p.youtubeUrl !== undefined) cur.youtubeUrl = String(p.youtubeUrl || '').trim().slice(0, 300);
+      if (p.url !== undefined) cur.url = String(p.url || '').trim().slice(0, 500);
+      if (p.volume !== undefined && Number.isFinite(Number(p.volume))) cur.volume = clamp(Math.round(Number(p.volume)), 0, 100);
+      if (p.bpm !== undefined && Number.isFinite(Number(p.bpm))) cur.bpm = clamp(Math.round(Number(p.bpm)), 60, 200);
+      s.music = cur;
+    }
     // cắt bớt nhân vật nếu hạ maxChars
     while (this.characters.length > s.maxChars) this.characters.pop();
     this.onSettings(s);

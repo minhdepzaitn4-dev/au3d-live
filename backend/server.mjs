@@ -86,30 +86,69 @@ const origin = new Origin({ origin: ORIGIN, cacheDir: CACHE_DIR, enabled: ORIGIN
 const isAvailableOid = (oid) => ORIGIN_ASSETS || origin.has('m', oid);
 const assets = new AssetService(origin);
 const auth = new Auth({ db, save: () => saveDb.schedule() });
-const fx = new FxStore({ dataDir: DATA_DIR, staticDir: path.join(PUBLIC_DIR, 'static'), db, save: () => saveDb.schedule() });
 
 const portalBase = readJson(path.join(DATA_DIR, 'portal-meta.json'), {}) || {};
 
-// giá trị mặc định cho cài đặt website (admin sửa được)
+// Cấu hình FX (bảng tên / vòng chân / sân Party) = snapshot gốc của au3d.live + ghi đè trong Admin → Cài đặt Website
+function mergedFxConfig() {
+  const base = readJson(path.join(DATA_DIR, 'fx-config.json'), {}) || {};
+  const f = db.site?.fx || {};
+  const out = { ok: true, ...base };
+  for (const k of ['open_beta', 'paid_mode']) if (f[k] !== undefined) out[k] = !!f[k];
+  for (const k of ['free_trial_hours', 'price_vnd', 'vip_month_vnd', 'vip_perm_vnd']) if (f[k] !== undefined) out[k] = Number(f[k]) || 0;
+  for (const k of ['shop_banner_note', 'shop_contact_url', 'shop_contact_label', 'support_handle']) if (f[k] !== undefined) out[k] = String(f[k]);
+  return out;
+}
+const fx = new FxStore({ dataDir: DATA_DIR, staticDir: path.join(PUBLIC_DIR, 'static'), db, save: () => saveDb.schedule(), getConfig: mergedFxConfig });
+
+// Giá trị mặc định cho TOÀN BỘ cài đặt website — clone đúng theo cài đặt gốc của au3d.live
+// (portal/meta + fx/config + slot_states/tester trong config), admin sửa được từng mục.
 function defaultSite() {
   const base = portalBase;
+  const cfgc = readJson(path.join(DATA_DIR, 'config.json'), {}) || {};
+  const fxc = readJson(path.join(DATA_DIR, 'fx-config.json'), {}) || {};
+  const handle = String(base.tiktok_live_handle || 'au3dlive').replace(/^@+/, '');
+  const slotStates = { ...(cfgc.slot_states || cfgc.raw_slot_states || {}) };
   return {
     brand_short: base.brand_short || 'AU3D',
     site_brand: base.site_brand || 'AU3D.LIVE',
     hero_eyebrow: base.hero_eyebrow || '',
     hero_title: base.hero_title || '',
     hero_sub: base.hero_sub || '',
-    tiktok_handle: String(base.tiktok_live_handle || 'au3dlive').replace(/^@+/, ''),
-    live_session: { is_live: false, banner_enabled: true, viewers: 0, text: base.live_session?.text || '' },
-    announcement: { enabled: false, text: '', level: 'promo', url: '' },
-    maintenance: { enabled: false, message: base.maintenance?.message || 'Hệ thống đang nâng cấp nhanh, mời bạn quay lại sau ít phút!' },
+    hero_img_url: base.hero_img_url || '',
+    tiktok_handle: handle,
+    tester_access: !!base.tester_access,
+    tester_mode: String(base.tester_mode || ''),
+    live_session: { is_live: !!base.live_session?.is_live, banner_enabled: base.live_session?.banner_enabled !== false, viewers: Number(base.live_session?.viewers) || 0, text: base.live_session?.text || '' },
+    announcement: { enabled: !!base.announcement?.enabled, text: base.announcement?.text || '', level: base.announcement?.level || 'promo', url: base.announcement?.url || '' },
+    maintenance: { enabled: !!base.maintenance?.enabled, message: base.maintenance?.message || 'Hệ thống đang nâng cấp nhanh, mời bạn quay lại sau ít phút!' },
     tabs: { ...(base.tab_states || { dance: 'soon', shop: 'active', looks: 'active', codes: 'active', photos: 'active', videos: 'active', guide: 'active' }) },
+    slots: { states: { ...slotStates } },
+    fx: {
+      open_beta: fxc.open_beta !== false, paid_mode: !!fxc.paid_mode, free_trial_hours: Number(fxc.free_trial_hours) || 24,
+      price_vnd: Number(fxc.price_vnd) || 0, vip_month_vnd: Number(fxc.vip_month_vnd) || 0, vip_perm_vnd: Number(fxc.vip_perm_vnd) || 0,
+      shop_banner_note: fxc.shop_banner_note || '', shop_contact_url: fxc.shop_contact_url || '', shop_contact_label: fxc.shop_contact_label || '',
+      support_handle: fxc.support_handle || handle,
+    },
   };
 }
-if (!db.site._init) {
-  db.site = { ...defaultSite(), ...db.site, _init: true };
-  saveDb.schedule();
-}
+// Gộp mặc định vào db.site (giữ giá trị admin đã lưu, bổ sung khoá mới khi nâng cấp)
+(function ensureSite() {
+  const d = defaultSite(); const cur = db.site || {};
+  const merged = {
+    ...d, ...cur,
+    live_session: { ...d.live_session, ...(cur.live_session || {}) },
+    announcement: { ...d.announcement, ...(cur.announcement || {}) },
+    maintenance: { ...d.maintenance, ...(cur.maintenance || {}) },
+    tabs: { ...d.tabs, ...(cur.tabs || {}) },
+    slots: { states: { ...d.slots.states, ...(cur.slots?.states || {}) } },
+    fx: { ...d.fx, ...(cur.fx || {}) },
+    _init: true,
+  };
+  const changed = !cur._init || JSON.stringify(merged) !== JSON.stringify(cur);
+  db.site = merged;
+  if (changed) saveDb.schedule();
+})();
 
 // ───────────────────────── WebSocket + Live engine ─────────────────────────
 const wsClients = new Set();
@@ -244,15 +283,19 @@ function buildPortalMeta() {
   const enabled_tabs = {};
   for (const k of ['mix', 'dance', 'shop', 'looks', 'codes', 'photos', 'videos', 'guide']) enabled_tabs[k] = k === 'mix' ? true : tabs[k] !== 'hidden';
   const ls = st.live_session || {};
+  const heroImg = String(st.hero_img_url ?? base.hero_img_url ?? '').trim();
   return {
     ...base,
     ok: true,
-    tester_access: false,
+    tester_access: !!st.tester_access,
+    tester_mode: String(st.tester_mode || ''),
     brand_short: st.brand_short || base.brand_short || 'AU3D',
     site_brand: st.site_brand || base.site_brand || 'AU3D.LIVE',
     hero_eyebrow: st.hero_eyebrow ?? base.hero_eyebrow ?? '',
     hero_title: st.hero_title || base.hero_title || '',
     hero_sub: st.hero_sub || base.hero_sub || '',
+    has_hero_img: !!heroImg,
+    hero_img_url: heroImg,
     tiktok_live_handle: handle,
     tiktok_live_url: `https://www.tiktok.com/@${handle}/live`,
     announcement: { enabled: !!st.announcement?.enabled, text: String(st.announcement?.text || ''), level: st.announcement?.level || 'promo', url: String(st.announcement?.url || '') },
@@ -313,6 +356,34 @@ function sanitizeSitePatch(patch = {}) {
       if (patch.tabs[k] !== undefined && ['active', 'soon', 'maintenance', 'hidden'].includes(patch.tabs[k])) tabs[k] = patch.tabs[k];
     }
     next.tabs = tabs;
+  }
+  // ── các cài đặt còn lại clone từ au3d.live ──
+  if (patch.hero_img_url !== undefined) next.hero_img_url = str(patch.hero_img_url, 400).trim();
+  if (patch.tester_access !== undefined) next.tester_access = !!patch.tester_access;
+  if (patch.tester_mode !== undefined) next.tester_mode = str(patch.tester_mode, 20).trim();
+  if (patch.slots && typeof patch.slots === 'object' && patch.slots.states && typeof patch.slots.states === 'object') {
+    const prev = cur.slots?.states || {};
+    const states = { ...prev };
+    const slotOrder = (readJson(path.join(DATA_DIR, 'config.json'), {})?.slot_order) || ['hair', 'face', 'top', 'pants', 'shoes', 'set', 'acc_hand', 'acc_hair', 'guitar', 'wing', 'ring', 'pet', 'dj', 'platform', 'ride'];
+    for (const k of slotOrder) {
+      const v = patch.slots.states[k];
+      if (v !== undefined && ['active', 'maintenance', 'hidden', 'soon'].includes(v)) states[k] = v;
+    }
+    next.slots = { ...(cur.slots || {}), states };
+  }
+  if (patch.fx && typeof patch.fx === 'object') {
+    const f = { ...(cur.fx || {}) }; const p = patch.fx;
+    for (const k of ['open_beta', 'paid_mode']) if (p[k] !== undefined) f[k] = !!p[k];
+    for (const k of ['free_trial_hours', 'price_vnd', 'vip_month_vnd', 'vip_perm_vnd']) {
+      if (p[k] !== undefined && Number.isFinite(Number(p[k]))) f[k] = Math.max(0, Math.round(Number(p[k])));
+    }
+    if (f.free_trial_hours !== undefined) f.free_trial_hours = Math.min(720, f.free_trial_hours);
+    if (f.price_vnd !== undefined) f.price_vnd = Math.min(1e9, f.price_vnd);
+    if (p.shop_banner_note !== undefined) f.shop_banner_note = str(p.shop_banner_note, 200).trim();
+    if (p.shop_contact_url !== undefined) f.shop_contact_url = str(p.shop_contact_url, 300).trim();
+    if (p.shop_contact_label !== undefined) f.shop_contact_label = str(p.shop_contact_label, 60).trim();
+    if (p.support_handle !== undefined) f.support_handle = str(p.support_handle, 40).trim().replace(/^@+/, '');
+    next.fx = f;
   }
   return next;
 }
@@ -417,7 +488,10 @@ async function handleApi(req, res, url) {
   // ── cấu hình & meta ──
   if (p === '/api/config' && m === 'GET') {
     const cfg = readJson(path.join(DATA_DIR, 'config.json'), {}) || {};
-    return sendJson(res, 200, cfg);
+    const st = db.site || {};
+    const states = { ...(cfg.slot_states || {}), ...(cfg.raw_slot_states || {}), ...(st.slots?.states || {}) };
+    const enabled_extras = { pet: states.pet === 'active', dj: states.dj === 'active', platform: states.platform === 'active', ride: states.ride === 'active' };
+    return sendJson(res, 200, { ...cfg, slot_states: states, raw_slot_states: states, enabled_extras, tester_access: !!st.tester_access, tester_mode: String(st.tester_mode || '') });
   }
   if (p === '/api/portal/meta' && m === 'GET') return sendJson(res, 200, buildPortalMeta());
   if (p === '/api/mat-fx' && m === 'GET') return sendJson(res, 200, readJson(path.join(DATA_DIR, 'mat-fx.json'), {}) || {});
@@ -579,14 +653,14 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
   if (p === '/api/auth/support' && m === 'GET') {
-    return sendJson(res, 200, { channel: String(db.site.tiktok_handle || 'au3dlive').replace(/^@+/, ''), admin_only: false });
+    return sendJson(res, 200, { channel: String(db.site.fx?.support_handle || db.site.tiktok_handle || 'au3dlive').replace(/^@+/, ''), admin_only: false });
   }
   if (p.startsWith('/api/auth/')) {
     return sendJson(res, 400, { detail: 'Chức năng này không dùng trên máy chủ riêng — hãy đăng ký / đăng nhập bằng tên đăng nhập và mật khẩu.' });
   }
 
   // ── hiệu ứng Premium (fx) ──
-  if (p === '/api/fx/config' && m === 'GET') return sendJson(res, 200, { ok: true, ...(readJson(path.join(DATA_DIR, 'fx-config.json'), {}) || {}) });
+  if (p === '/api/fx/config' && m === 'GET') return sendJson(res, 200, mergedFxConfig());
   if (p.startsWith('/api/fx/user/') && m === 'GET') {
     try { return sendJson(res, 200, fx.state(decodeURIComponent(p.slice('/api/fx/user/'.length)))); }
     catch (e) { return sendJson(res, e.status || 400, { detail: e.message }); }
@@ -609,7 +683,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/premium' && m === 'GET') {
     const { user, handle } = userHandleFromReq(req);
     return sendJson(res, 200, {
-      open_beta: true, paid_mode: false, minutes: 15, plans: [], tier: 'standard', expires_at: null, permanent: false,
+      open_beta: mergedFxConfig().open_beta !== false, paid_mode: !!mergedFxConfig().paid_mode, minutes: 15, plans: [], tier: 'standard', expires_at: null, permanent: false,
       orders: [], username: user?.username || null, handle: handle || null, quote: null,
     }, { 'X-Mix-Time': String(Date.now()) });
   }
