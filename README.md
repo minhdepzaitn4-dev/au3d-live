@@ -284,13 +284,13 @@ $env:RENDER_API_KEY = "rnd_..."     # Render → Account Settings → API Keys (
 node scripts\deploy-render.mjs
 ```
 
-Script tự tạo repo GitHub công khai (`au3d-live`) + đẩy toàn bộ code/giao diện/danh mục/cache lõi (~600 file, ~55 MB) → tạo Web Service Render gói **Free** (Node 22, vùng Singapore, health check `/api/health`) → đặt env (`ADMIN_USER`, `ADMIN_PASS` mạnh tự sinh, `AU3D_ORIGIN_ASSETS=1`…) → chờ build → kiểm tra → in ra link web / admin / `/stage` + mật khẩu admin (lưu ở `data/deploy-info.json`).
+Script tự tạo repo GitHub công khai (`au3d-live`) + đẩy toàn bộ code/giao diện/danh mục/cache lõi (~600 file, ~55 MB, bằng `git push` — máy chưa có git thì script tự tải Git portable MinGit ~50 MB) → tạo Web Service Render gói **Free** (Node 22, vùng Singapore, health check `/api/health`) → đặt env (`ADMIN_USER`, `ADMIN_PASS` mạnh tự sinh, `AU3D_ORIGIN_ASSETS=1`…) → chờ build → kiểm tra → in ra link web / admin / `/stage` + mật khẩu admin (lưu ở `data/deploy-info.json`; token lưu ở `data/deploy-secrets.json` — cả hai đều nằm trong `.gitignore`, không đưa lên repo).
 
 Sau khi online, cấu hình trên Admin rồi **chốt cấu hình vào repo** (vì đĩa Render Free là tạm thời):
 
 ```powershell
-$env:LIVE_URL = "https://au3d-live.onrender.com"; $env:ADMIN_PASS = "<mật khẩu admin ở trên>"
-node scripts\bake-state.mjs --deploy     # lấy db.json từ live (bỏ users/email) → ghi data/db.json → đẩy repo → deploy lại
+node scripts\bake-state.mjs --deploy     # tự đọc deploy-info/deploy-secrets: lấy db.json từ live (bỏ users/email) → ghi data/db.json → đẩy repo → deploy lại
+node scripts\deploy-render.mjs           # hoặc chỉ đẩy code mới ở máy lên + deploy lại
 ```
 
 Có sẵn thêm: `Dockerfile` + `.dockerignore` (chạy bằng Docker ở bất kỳ đâu: `docker build -t au3d . && docker run -p 8080:7860 au3d`), `render.yaml` (Blueprint), `.node-version`. Endpoint kiểm tra sức khỏe: `GET /api/health`, `GET /healthz`.

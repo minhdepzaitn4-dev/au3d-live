@@ -33,6 +33,9 @@ $env:RENDER_API_KEY = "rnd_...dán_Render_key..."
 node scripts\deploy-render.mjs
 ```
 
+> Script đẩy code bằng **git push** (một lần, nhanh, không bị giới hạn REST API của GitHub). Nếu máy chưa có `git`, script tự tải **Git portable (MinGit ~50 MB)** về `%LOCALAPPDATA%\au3d-tools\mingit` và dùng luôn, không cần cài đặt gì.
+> Sau lần deploy thành công đầu tiên, 2 token được lưu vào `data/deploy-secrets.json` (đã nằm trong `.gitignore`, **không** đưa lên repo) → các lần sau chỉ cần chạy `node scripts\deploy-render.mjs` (đẩy code mới + deploy lại) hoặc `node scripts\bake-state.mjs --deploy` (chốt cấu hình) mà **không cần nhập lại token**. Muốn thu hồi token: xoá file đó và revoke token trên GitHub/Render.
+
 Script sẽ tự động:
 1. Tạo repo công khai `github.com/<bạn>/au3d-live` và đẩy **toàn bộ** code + giao diện (`public/`) + danh mục 64k item (`data/`) + cache tài nguyên 3D lõi (`assets-cache/`) — khoảng 600 file / ~55 MB.
 2. Tạo Web Service tên `au3d-live` trên Render: gói **Free**, Node 22, vùng **Singapore**, build `npm ci --omit=dev`, chạy `node backend/server.mjs`, health check `/api/health`.
@@ -55,10 +58,10 @@ Chỉ đẩy code (không đụng Render): `--skip-render`. Chỉ tạo/cập nh
 
 ```powershell
 cd au3d-server
-$env:LIVE_URL   = "https://au3d-live.onrender.com"
-$env:ADMIN_PASS = "<mật khẩu admin in ra ở bước A2>"
 node scripts\bake-state.mjs --deploy
 ```
+
+  (Không cần nhập gì thêm: script tự đọc `serviceUrl` + `adminPass` trong `data/deploy-info.json` và token trong `data/deploy-secrets.json`. Nếu chạy trên máy khác chưa có 2 file đó thì đặt biến môi trường `LIVE_URL`, `ADMIN_PASS`, `GITHUB_TOKEN`, `RENDER_API_KEY`.)
 
   Script lấy `db.json` từ server live (cài đặt site, cài đặt màn hình LIVE, mã đồ, kho FX), bỏ phần tài khoản/email để không lộ lên repo công khai, ghi vào `data/db.json`, rồi đẩy lên GitHub và deploy lại. Từ đó mỗi lần Render khởi động lại đều có sẵn cấu hình đó.
 - **Cập nhật code/giao diện sau này:** sửa file ở máy (hoặc upload zip trong Admin → nhớ bake nếu muốn giữ) rồi chạy lại `node scripts\deploy-render.mjs` (chỉ file thay đổi được đẩy lên + Render deploy lại).
