@@ -295,10 +295,8 @@
           <label class="f">Phụ đề<input id="ls-subtitle" maxlength="200" /></label>
           <div class="grid cols-2">
             <div>
-              <label class="chk"><input type="checkbox" id="ls-showChat" /> Hiện khung bình luận</label>
-              <label class="chk"><input type="checkbox" id="ls-showGifts" /> Hiện khung quà tặng</label>
               <label class="chk"><input type="checkbox" id="ls-showAudience" /> Hiện số người xem</label>
-              <label class="chk"><input type="checkbox" id="ls-showQueue" /> Hiện hàng chờ</label>
+              <label class="chk"><input type="checkbox" id="ls-showQueue" /> Hiện khung hàng chờ</label>
             </div>
             <div>
               <label class="chk"><input type="checkbox" id="ls-autoOnComment" /> Bình luận tự lên sàn</label>
@@ -602,10 +600,10 @@
     if (!live) return; const s = live.settings || {};
     $('ls-scene').value = s.scene || 'neon'; $('ls-title').value = s.title || ''; $('ls-subtitle').value = s.subtitle || '';
     $('ls-max').value = s.maxChars || 8; $('ls-idle').value = s.idleMinutes ?? 20;
-    for (const k of ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];
+    for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];
   }
   let settingsDirty = false;
-  for (const id of ['ls-scene', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showChat', 'ls-showGifts', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift']) {
+  for (const id of ['ls-scene', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift']) {
     document.addEventListener('change', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
     document.addEventListener('input', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
   }
@@ -694,7 +692,7 @@
       scene: $('ls-scene').value, title: $('ls-title').value, subtitle: $('ls-subtitle').value,
       maxChars: Number($('ls-max').value), idleMinutes: Number($('ls-idle').value),
     };
-    for (const k of ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) body[k] = $('ls-' + k).checked;
+    for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) body[k] = $('ls-' + k).checked;
     try { const r = await api('/api/admin/live/settings', { method: 'POST', body }); settingsDirty = false; toast('Đã lưu cài đặt màn hình LIVE.'); live = { ...live, settings: r.settings }; renderLive(); }
     catch (err) { toast(err.message, true); }
   });
