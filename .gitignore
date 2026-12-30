@@ -3,5 +3,6 @@ dist/
 data/backups/
 data/mirror-*.log
 data/deploy-info.json
+data/deploy-secrets.json
 *.log
 .env

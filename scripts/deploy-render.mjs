@@ -44,8 +44,11 @@ const info = (() => { try { return JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')
 
 const log = (...a) => console.log('[deploy]', ...a);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const GH_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
-const RG_TOKEN = (process.env.RENDER_API_KEY || '').trim();
+// Token: ưu tiên biến môi trường, sau đó tới file data/deploy-secrets.json (được lưu sau lần deploy thành công đầu tiên; KHÔNG nằm trong git)
+const SECRETS_FILE = path.join(ROOT, 'data', 'deploy-secrets.json');
+const secrets = (() => { try { return JSON.parse(fs.readFileSync(SECRETS_FILE, 'utf8')); } catch { return {}; } })();
+const GH_TOKEN = (process.env.GITHUB_TOKEN || secrets.githubToken || '').trim();
+const RG_TOKEN = (process.env.RENDER_API_KEY || secrets.renderApiKey || '').trim();
 const REPO_NAME = (process.env.GITHUB_REPO || 'au3d-live').trim();
 const BRANCH = (process.env.GITHUB_BRANCH || 'main').trim();
 const SERVICE_NAME = (process.env.RENDER_SERVICE_NAME || 'au3d-live').trim();
@@ -325,6 +328,14 @@ try {
 
 if (res) {
   fs.writeFileSync(INFO_FILE, JSON.stringify({ ...info, ...res }, null, 2));
+  // lưu token vào file riêng (đã nằm trong .gitignore) để các lần deploy/bake sau chỉ cần 1 lệnh, không phải nhập lại
+  if (!process.env.DEPLOY_NO_SAVE_TOKENS) {
+    try {
+      fs.writeFileSync(SECRETS_FILE, JSON.stringify({ githubToken: GH_TOKEN, renderApiKey: RG_TOKEN, note: 'Token deploy AU3D Server — không commit file này lên git. Xoá file nếu muốn thu hồi token.' }, null, 2));
+      try { fs.chmodSync(SECRETS_FILE, 0o600); } catch { /* ignore */ }
+      log('Đã lưu token vào data/deploy-secrets.json (đã gitignore) — lần sau chỉ cần chạy: node scripts\\deploy-render.mjs');
+    } catch { /* ignore */ }
+  }
   console.log('\n════════════════════════════════════════════════════════════');
   console.log('  🎉 AU3D SERVER ĐÃ ONLINE (Render Free)');
   console.log('  ────────────────────────────────────────────────────────');
