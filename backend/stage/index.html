@@ -267,11 +267,19 @@ const engine = (() => {
     return null;
   }
   const refs = { stars: null, starMat: null, floorGlowMat: null };
-  // Góc quay camera kiểu web (mix.js): full (toàn thân) / face (cận mặt) / back (góc cánh) + auto đổi góc theo nhịp
-  let camMode = 'auto', camEff = 'full', orderIds = [];
+  // Góc quay camera kiểu au06.online: front (chính diện) / wide (lùi xa thấy cả phòng) / side (chéo 45°)
+  // / face (cận cảnh nhân vật CENTER) / duo (cận đôi 2 nhân vật giữa) / back (qua vai) + auto đạo diễn theo nhịp
+  const CAM_IDS = ['auto', 'front', 'full', 'wide', 'side', 'face', 'closeup', 'back', 'duo'];
+  let camMode = 'auto', camEff = 'front', orderIds = [];
+  // Camera chạy trên quỹ đạo trụ quanh điểm nhìn (tx,ty,tz): pos = (tx + sin(ang)·r, h, tz + cos(ang)·r)
+  // → khi đổi góc, camera xoay vòng quanh sân chứ không bay xuyên qua nhân vật / cảnh.
+  const rig = { r: 8.8, ang: 0, h: 1.52, tx: 0, ty: 1.62, tz: 0 };
+  const rigGoal = { r: 8.8, ang: 0, h: 1.52, tx: 0, ty: 1.62, tz: 0 };
   const camPos = new THREE.Vector3(0, 1.52, 8.8), camTgt = new THREE.Vector3(0, 1.62, 0);
-  const camGoalPos = new THREE.Vector3(), camGoalTgt = new THREE.Vector3();
-  function setCamera(mode) { camMode = ['auto', 'full', 'face', 'back'].includes(mode) ? mode : 'auto'; }
+  function setCamera(mode) {
+    const m = String(mode || 'auto');
+    camMode = CAM_IDS.includes(m) ? (m === 'full' ? 'front' : m === 'closeup' ? 'face' : m) : 'auto';
+  }
   // Thế giới 3D của sàn (mỗi sàn trong /stages.json là 1 cảnh Three.js thủ tục có hiệu ứng riêng)
   let world = null, worldDef = null, pendingScene = null;
   // ── Sàn đứng Audition 3D (clone từ au06.online): tải model GLB thật và đặt làm mặt sàn thay cho đĩa sàn ──
@@ -660,7 +668,7 @@ const engine = (() => {
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a0716);
-    camera = new THREE.PerspectiveCamera(36, STAGE_W / STAGE_H, 0.1, 80);
+    camera = new THREE.PerspectiveCamera(34, STAGE_W / STAGE_H, 0.1, 80);
     camera.position.copy(camPos);
     camera.lookAt(camTgt);
 
@@ -919,35 +927,52 @@ const engine = (() => {
     const rName = cur ? cur.name : '', tIn = cur ? cur.clipTime : 0;
     const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
 
-    // ── góc quay camera kiểu web (full / face / back), chế độ auto tự đổi góc theo nhịp ──
+    // ── Góc quay camera kiểu au06.online: auto đạo diễn front → cận cảnh → front → wide (cả phòng) → chéo 45° → duo (38s/vòng) ──
     let mode = camMode;
-    if (mode === 'auto') { const T = ((danceT % 42) + 42) % 42; mode = T < 15 ? 'full' : T < 21 ? 'face' : T < 33 ? 'full' : 'back'; }
+    if (mode === 'auto') {
+      const T = ((danceT % 38) + 38) % 38;
+      mode = T < 10 ? 'front' : T < 15 ? 'face' : T < 23 ? 'front' : T < 29 ? 'wide' : T < 34 ? 'side' : 'duo';
+    }
     camEff = mode;
     const focus = orderIds.length ? chars.get(orderIds[0]) : null;
+    const partner = orderIds.length > 1 ? chars.get(orderIds[1]) : null;
     const fs = focus?.sizeK || 1;
-    const fxp = focus ? focus.root.position.x : 0, fzp = focus ? focus.root.position.z : 0.45;
+    const fxp = focus ? focus.root.position.x : 0, fyp = focus ? focus.root.position.y : 0, fzp = focus ? focus.root.position.z : 0.45;
+    const nC = Math.max(1, chars.size);
+    // front bám tầm au06 (1 người: z≈4.9, nhìn y≈1.05); đông người thì lùi rộng dần để thấy cả đội hình
+    const baseR = nC <= 1 ? 4.9 : nC === 2 ? 6.4 : nC === 3 ? 7.3 : nC === 4 ? 8.0 : nC <= 6 ? 8.8 : 9.5;
     if (mode === 'face' && focus) {
-      // cận mặt: bám theo xương đầu thật của nhân vật (dáng nhảy thay đổi liên tục)
-      const hb = focus.bones['Bip01 Head'] || focus.bones['Bip01_Head'];
-      let hx = fxp, hy = 1.5 * fs, hz = fzp;
-      if (hb) { try { focus.root.updateMatrixWorld(true); const hp = v3.setFromMatrixPosition(hb.matrixWorld); hx = hp.x; hy = hp.y; hz = hp.z; } catch { /* ignore */ } }
-      camGoalTgt.set(hx, hy + 0.1 * fs, hz + 0.03 * fs);
-      camGoalPos.set(hx, hy + 0.2 * fs, hz + 1.9 * fs);
+      // cận cảnh kiểu au06 (camera trước, fov 34, cách thân ~2.35×scale, chéo nhẹ): đầu → đùi
+      rigGoal.tx = fxp; rigGoal.ty = fyp + 1.12 * fs; rigGoal.tz = fzp; rigGoal.r = 2.35 * fs; rigGoal.ang = 0.16; rigGoal.h = fyp + 1.04 * fs;
     } else if (mode === 'back' && focus) {
-      // góc cánh / sau lưng (theo preset "back" của web: 0.45, 1.24, -2.86 → nhìn 0, 0.98, 0)
-      const base = 0.32 * fs;
-      camGoalPos.set(fxp + 0.45 * fs, base + 1.24 * fs, fzp - 2.86 * fs);
-      camGoalTgt.set(fxp, base + 0.98 * fs, fzp);
-    } else { camGoalPos.set(0, 1.52, 8.8); camGoalTgt.set(0, 1.62, 0); }
-    const kc = 1 - Math.exp(-dt * 3.4);
-    camPos.lerp(camGoalPos, kc); camTgt.lerp(camGoalTgt, kc);
-    camera.position.copy(camPos); camera.lookAt(camTgt);
-    const closeUp = mode === 'face' || mode === 'back';
-    for (const e2 of chars.values()) {
-      const hide = closeUp && focus && e2 !== focus;   // cận mặt / góc cánh: chỉ quay nhân vật CENTER (giống close-up của web)
-      if (e2.root.visible === hide) e2.root.visible = !hide;
+      // qua vai / sau lưng: xoay vòng ra sau CENTER (không bay xuyên nhân vật)
+      const base = 0.3 * fs;
+      rigGoal.tx = fxp; rigGoal.ty = base + 1.0 * fs; rigGoal.tz = fzp; rigGoal.r = 2.95 * fs; rigGoal.ang = Math.PI - 0.15; rigGoal.h = base + 1.28 * fs;
+    } else if (mode === 'duo' && focus) {
+      // cận đôi 2 nhân vật giữa (CENTER + người kế bên) — giống camera couple 2.45 của au06
+      const px2 = partner ? partner.root.position.x : fxp, pz2 = partner ? partner.root.position.z : fzp;
+      rigGoal.tx = (fxp + px2) * 0.5; rigGoal.ty = 1.02 * fs; rigGoal.tz = (fzp + pz2) * 0.5; rigGoal.r = 5.2 * fs; rigGoal.ang = 0.1; rigGoal.h = 1.2 * fs;
+    } else if (mode === 'wide') {
+      // góc rộng – lùi xa thấy cả phòng (MV au06: 20s cận cảnh + 20s cả phòng)
+      rigGoal.tx = 0; rigGoal.ty = 1.16; rigGoal.tz = -0.35; rigGoal.r = baseR * 1.42; rigGoal.ang = -0.16; rigGoal.h = 3.05;
+    } else if (mode === 'side') {
+      // góc chéo ~45° kiểu au06
+      rigGoal.tx = 0; rigGoal.ty = 1.22; rigGoal.tz = 0; rigGoal.r = baseR * 0.96; rigGoal.ang = 0.72; rigGoal.h = 1.78;
+    } else {
+      // front: chính diện toàn cảnh
+      rigGoal.tx = 0; rigGoal.ty = 1.12; rigGoal.tz = 0; rigGoal.r = baseR; rigGoal.ang = 0; rigGoal.h = 1.34 + (nC > 2 ? 0.14 : 0);
     }
-    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, clipSpeed: +(bpmNow / DANCE_REF_BPM).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)] }; }
+    // nhấp nhẹ theo phách ("camera follows the beat" kiểu MV au06)
+    rigGoal.r *= 1 - 0.014 * beatPulse;
+    const kc = 1 - Math.exp(-dt * (camMode === 'auto' ? 2.4 : 3.4));
+    rig.r += (rigGoal.r - rig.r) * kc; rig.h += (rigGoal.h - rig.h) * kc;
+    rig.tx += (rigGoal.tx - rig.tx) * kc; rig.ty += (rigGoal.ty - rig.ty) * kc; rig.tz += (rigGoal.tz - rig.tz) * kc;
+    let da = rigGoal.ang - rig.ang; da = ((da + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    rig.ang += da * kc;
+    camPos.set(rig.tx + Math.sin(rig.ang) * rig.r, rig.h, rig.tz + Math.cos(rig.ang) * rig.r);
+    camTgt.set(rig.tx, rig.ty, rig.tz);
+    camera.position.copy(camPos); camera.lookAt(camTgt);
+    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, clipSpeed: +(bpmNow / DANCE_REF_BPM).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
 
     for (const e of chars.values()) {
       const k = Math.min(1, dt * 5.5);
@@ -987,7 +1012,7 @@ const engine = (() => {
           v3.y += (e.plateLift || 0.24);
           v3.project(camera);
           const px = (v3.x * 0.5 + 0.5) * STAGE_W, py = (-v3.y * 0.5 + 0.5) * STAGE_H;
-          const vis = v3.z < 1 && px > -120 && px < STAGE_W + 120 && e.popT > 0.35 && e.root.visible && !(closeUp && focus && e !== focus);
+          const vis = v3.z < 1 && px > -120 && px < STAGE_W + 120 && e.popT > 0.35 && e.root.visible;
           e.plate.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
           e.plate.style.opacity = vis ? '1' : '0';
         }

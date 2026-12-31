@@ -284,11 +284,14 @@
           <div class="sec-title">🎛 Điều khiển màn hình</div>
           <div class="grid cols-3">
             <label class="f">Sàn diễn 3D <small>(sàn mix + 31 sân Party au3d.live + 7 sàn Party / 6 Party FX / 172 sàn đứng Audition 3D clone từ au06.online)</small><select id="ls-scene"></select></label>
-            <label class="f">Góc quay camera <small>(kiểu web: full / face / back)</small><select id="ls-camera">
-              <option value="auto">🎬 Tự động: toàn cảnh → cận mặt → toàn cảnh → góc cánh</option>
-              <option value="full">Toàn cảnh sàn (full)</option>
-              <option value="face">Cận mặt nhân vật CENTER (face)</option>
-              <option value="back">Góc cánh / sau lưng (back)</option>
+            <label class="f">Góc quay camera <small>(kiểu au06.online: front / wide / side / close-up / duo / back + auto)</small><select id="ls-camera">
+              <option value="auto">🎬 Tự động kiểu au06: toàn cảnh → cận cảnh → toàn cảnh → góc rộng → chéo 45° → cận đôi</option>
+              <option value="front">Chính diện – toàn cảnh (front)</option>
+              <option value="wide">Góc rộng – lùi xa thấy cả phòng (wide)</option>
+              <option value="side">Góc chéo 45° (side)</option>
+              <option value="face">Cận cảnh nhân vật CENTER (close-up)</option>
+              <option value="duo">Cận đôi 2 nhân vật giữa (duo)</option>
+              <option value="back">Qua vai / sau lưng (back)</option>
             </select></label>
             <label class="f">Số nhân vật tối đa trên sân (1–12)<input id="ls-max" type="number" min="1" max="12" /></label>
           </div>
@@ -750,7 +753,7 @@
     if (!STAGES.length) fillSceneOptions();
     const sc = s.scene || 'mix'; const scSel = $('ls-scene');
     if (STAGES.some(x => x.id === sc)) scSel.value = sc; else scSel.value = 'mix';
-    $('ls-camera').value = s.camera || 'auto';
+    $('ls-camera').value = s.camera === 'full' ? 'front' : s.camera === 'closeup' ? 'face' : (s.camera || 'auto');
     $('ls-title').value = s.title || ''; $('ls-subtitle').value = s.subtitle || '';
     $('ls-max').value = s.maxChars || 8; $('ls-idle').value = s.idleMinutes ?? 20;
     for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];

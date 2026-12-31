@@ -468,8 +468,14 @@ export class LiveEngine {
     const num = (k, a, b) => { if (patch[k] !== undefined && Number.isFinite(Number(patch[k]))) s[k] = clamp(Number(patch[k]), a, b); };
     ['handle', 'scene', 'title', 'subtitle'].forEach(k => str(k, k === 'subtitle' ? 200 : 80));
     if (!/^[a-z0-9_-]{1,40}$/i.test(s.scene || '')) s.scene = 'mix';
-    if (patch.camera !== undefined) s.camera = ['auto', 'full', 'face', 'back'].includes(patch.camera) ? patch.camera : 'auto';
-    if (!['auto', 'full', 'face', 'back'].includes(s.camera)) s.camera = 'auto';
+    // góc quay camera kiểu au06.online: auto (đạo diễn) | front | wide | side | face (close-up) | duo | back
+    const CAM_OK = ['auto', 'front', 'full', 'wide', 'side', 'face', 'closeup', 'back', 'duo'];
+    if (patch.camera !== undefined) {
+      const cm = String(patch.camera || 'auto');
+      s.camera = CAM_OK.includes(cm) ? (cm === 'full' ? 'front' : cm === 'closeup' ? 'face' : cm) : 'auto';
+    }
+    if (!CAM_OK.includes(s.camera)) s.camera = 'auto';
+    if (s.camera === 'full') s.camera = 'front';
     ['showChat', 'showGifts', 'showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift'].forEach(bool);
     num('maxChars', 1, 12); num('maxQueue', 1, 100); num('idleMinutes', 0, 600); num('feedSize', 3, 20);
     if (patch.tiktokApiKey !== undefined) s.tiktokApiKey = String(patch.tiktokApiKey || '').trim().slice(0, 300);
