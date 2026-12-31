@@ -616,13 +616,14 @@ async function handleApi(req, res, url) {
     if (!assets.verifyTicket(s.key, kind, id, ticket)) return sendJson(res, 403, { detail: 'Vé tài nguyên không hợp lệ.' });
     try {
       const env = await assets.getEncrypted(s.key, kind, id, ticket);
-      return sendBin(res, 200, env, 'application/octet-stream', { 'Cache-Control': 'no-store' });
+      // vé nằm trong URL (gắn với phiên 3D) nên cache riêng 10 phút an toàn: tải lại / nhân vật quay lại không phải tải lại model
+      return sendBin(res, 200, env, 'application/octet-stream', { 'Cache-Control': 'private, max-age=600' });
     } catch (e) {
       // Model item thiếu (offline / origin lỗi) → trả GLB rỗng hợp lệ để trang vẫn chạy với phần còn lại của bộ đồ.
       // Rig/animation thiếu thì không thể thay thế → báo lỗi để client tự xử lý.
       if (kind === 'm') {
         const env = encryptEnvelope(EMPTY_GLB, s.key, kind, id, ticket);
-        return sendBin(res, 200, env, 'application/octet-stream', { 'Cache-Control': 'no-store', 'X-Au3d-Fallback': '1' });
+        return sendBin(res, 200, env, 'application/octet-stream', { 'Cache-Control': 'private, max-age=120', 'X-Au3d-Fallback': '1' });
       }
       return sendJson(res, 404, { detail: 'Không tải được tài nguyên: ' + String(e.message || e).slice(0, 120) });
     }

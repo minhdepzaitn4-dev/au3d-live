@@ -60,7 +60,7 @@
   .brand .bt { font-weight: 900; font-size: 36px; letter-spacing: 1px; line-height: 1; text-shadow: 0 4px 18px rgba(0,0,0,.55); }
   .brand .bs { font-size: 20px; color: rgba(255,255,255,.78); font-weight: 600; margin-top: 4px; text-shadow: 0 2px 10px rgba(0,0,0,.5); }
   .live-pills { display: flex; align-items: center; gap: 14px; }
-  .pill { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px; font-weight: 800; font-size: 26px; background: rgba(10,6,20,.62); border: 1px solid var(--line); backdrop-filter: blur(8px); white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px; font-weight: 800; font-size: 26px; background: rgba(10,6,20,.78); border: 1px solid var(--line); white-space: nowrap; }
   .pill .dot { width: 18px; height: 18px; border-radius: 50%; background: #8b8b9b; }
   .pill.on { background: linear-gradient(120deg, rgba(255,45,85,.92), rgba(255,95,174,.92)); border-color: rgba(255,255,255,.35); box-shadow: 0 0 34px rgba(255,60,120,.55); }
   .pill.on .dot { background: #fff; animation: blink 1.1s infinite; }
@@ -76,7 +76,7 @@
   .plates { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; }
   .plate { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; will-change: transform; transition: opacity .2s; white-space: nowrap; }
   .plate .pl-crown { font-size: 22px; font-weight: 900; letter-spacing: .6px; padding: 6px 18px; border-radius: 999px; background: linear-gradient(120deg, #ffe27a, #ffb347); color: #3a1d00; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
-  .plate .pl-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px; background: rgba(12,7,24,.78); border: 1.5px solid color-mix(in srgb, var(--a3) 55%, transparent); backdrop-filter: blur(8px); box-shadow: 0 10px 26px rgba(0,0,0,.45); font-size: 25px; line-height: 1.1; }
+  .plate .pl-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px; background: rgba(12,7,24,.88); border: 1.5px solid color-mix(in srgb, var(--a3) 55%, transparent); box-shadow: 0 10px 26px rgba(0,0,0,.45); font-size: 25px; line-height: 1.1; }
   .plate .pl-pill b { font-weight: 800; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
   .plate .pl-pill i { font-style: normal; font-family: Consolas, monospace; font-size: 21px; font-weight: 800; color: #c9f7ff; background: rgba(124,236,255,.16); padding: 3px 9px; border-radius: 8px; }
   .plate .pl-pill em { font-style: normal; font-size: 19px; font-weight: 800; color: #ffe9a8; }
@@ -106,12 +106,12 @@
   @keyframes bob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-14px) rotate(2deg); } }
   .empty-stage h2 { font-size: 40px; font-weight: 900; margin-top: 6px; text-shadow: 0 4px 18px rgba(0,0,0,.65); }
   .empty-stage p { font-size: 25px; color: rgba(255,255,255,.88); margin-top: 10px; line-height: 1.4; text-shadow: 0 2px 12px rgba(0,0,0,.65); }
-  .empty-stage .code-hint { display: inline-block; margin-top: 16px; font-size: 28px; font-weight: 800; padding: 10px 24px; border-radius: 16px; background: rgba(8,4,18,.62); border: 1px dashed var(--a3); color: var(--a3); backdrop-filter: blur(6px); }
+  .empty-stage .code-hint { display: inline-block; margin-top: 16px; font-size: 28px; font-weight: 800; padding: 10px 24px; border-radius: 16px; background: rgba(8,4,18,.8); border: 1px dashed var(--a3); color: var(--a3); }
 
   /* hàng chờ (chỉ còn khung này ở góc dưới phải) */
   .bottom { position: absolute; z-index: 6; right: 40px; bottom: 38px; display: flex; justify-content: flex-end; pointer-events: none; }
   .side-box { width: 390px; display: flex; flex-direction: column; gap: 14px; }
-  .mini-box { background: linear-gradient(180deg, rgba(10,6,22,.45), rgba(10,6,22,.86)); border: 1px solid var(--line); border-radius: 24px; padding: 14px 18px; backdrop-filter: blur(10px); }
+  .mini-box { background: linear-gradient(180deg, rgba(10,6,22,.68), rgba(10,6,22,.9)); border: 1px solid var(--line); border-radius: 24px; padding: 14px 18px; }
   .mini-box h5 { font-size: 19px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--a1); margin-bottom: 8px; }
   .queue-item { display: flex; align-items: center; gap: 9px; font-size: 24px; padding: 5px 0; font-weight: 700; }
   .queue-item .no { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--a1), var(--a2)); display: grid; place-items: center; font-size: 19px; font-weight: 900; color: #160a24; flex: 0 0 auto; }
@@ -130,7 +130,7 @@
   #music-gate { position: absolute; z-index: 9; left: 40px; bottom: 38px; padding: 16px 28px; border-radius: 999px; border: 2px solid color-mix(in srgb, var(--a3) 70%, #fff 10%); background: linear-gradient(120deg, color-mix(in srgb, var(--a1) 88%, #000 8%), color-mix(in srgb, var(--a2) 88%, #000 8%)); color: #fff; font: 800 26px "Segoe UI", system-ui, sans-serif; cursor: pointer; box-shadow: 0 14px 36px rgba(0,0,0,.5), 0 0 34px color-mix(in srgb, var(--a1) 55%, transparent); animation: gatePulse 1.6s ease-in-out infinite; pointer-events: auto; }
   @keyframes gatePulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
   #yt-host { position: absolute; left: -9999px; top: 0; width: 320px; height: 180px; overflow: hidden; opacity: 0; pointer-events: none; }
-  #music-badge { position: absolute; z-index: 8; left: 40px; bottom: 38px; display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; background: rgba(10,6,22,.62); border: 1px solid var(--line); backdrop-filter: blur(8px); font-size: 23px; font-weight: 700; color: rgba(255,255,255,.9); max-width: 560px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+  #music-badge { position: absolute; z-index: 8; left: 40px; bottom: 38px; display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; background: rgba(10,6,22,.8); border: 1px solid var(--line); font-size: 23px; font-weight: 700; color: rgba(255,255,255,.9); max-width: 560px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
   #music-badge b { color: var(--a3); }
   #music-badge .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; }
   #music-badge .eq i { width: 4px; background: var(--a1); border-radius: 2px; animation: eqBar .9s ease-in-out infinite; }
@@ -361,6 +361,12 @@ const engine = (() => {
   let camOverride = null;   // { mode:'single'|'duo'|'room', ids:[charId], until (performance.now) }
   let partyInfo = null;     // { host:{userId,uniqueId,nickname}, scene, sceneName, endsAt (Date.now) }
   let partyPedestal = null;
+  let fxDbgT = 0, danceDbgT = 0;   // cập nhật debug 5 lần/giây (không tạo rác mỗi khung hình → đỡ giật)
+  const FINISH_X = [-0.62, -0.21, 0.21, 0.62], TRIO_X = [-0.68, 0, 0.68], DUO_X = [-0.46, 0.46];
+  function syncFxDebug() {
+    const dbg = fxDebug();
+    if (window.__stageFx) Object.assign(window.__stageFx, dbg); else window.__stageFx = dbg;
+  }
   const SPECIAL_CLIP = { finish: 'ClubGroove_W06', duo: 'LISA_Lalisa_01', trio: 'AESPA_NextLevel_01', dj: 'd_djmotion' };
   const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
   const activeSpecial = (nowPerf) => (fxSpecial && nowPerf < fxSpecial.until ? fxSpecial : null);
@@ -777,7 +783,9 @@ const engine = (() => {
   }
 
   // ── Tối ưu hiệu năng: tắt antialias + shadow map (thay bằng bóng blob nhẹ), tự hạ độ phân giải render khi máy yếu ──
-  let renderScale = 1, perfAcc = 0, perfN = 0, perfWarm = 0, perfGood = 0;
+  // Bắt đầu ở 0.85 (nhẹ hơn 28% pixel so với 1080p, OBS vẫn nét) rồi tự nâng lên 1.0 nếu máy khỏe / tự hạ xuống 0.55 nếu máy yếu
+  let renderScale = 0.85, perfAcc = 0, perfN = 0, perfWarm = 0, perfGood = 0;
+  const PERF_WINDOW = 45;   // ~0.75s: phản ứng nhanh khi máy chậm
   function applyRenderScale() {
     try { renderer.setSize(Math.round(STAGE_W * renderScale), Math.round(STAGE_H * renderScale), false); } catch { /* ignore */ }
   }
@@ -845,8 +853,9 @@ const engine = (() => {
 
   async function init() {
     initRenderer();
+    applyRenderScale();
     $('boot-note').classList.remove('hidden');
-    client = new ProtectedMeshClient(new GLTFLoader(), 96);
+    client = new ProtectedMeshClient(new GLTFLoader(), 320);   // giữ đủ model các nhân vật trong cache (tránh dispose/reload gây giật)
     matFx = await fetch('/api/mat-fx', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
     const boot = await client.loadBatch([], ['rig_female', 'rig_male', 'studio_poses']);
     rigTpl.female = boot.r?.rig_female || null;
@@ -1073,16 +1082,18 @@ const engine = (() => {
     // Bỏ qua ~10s đầu / lúc còn tải model nhân vật và các khung hình khựng bất thường để không hạ nhầm.
     let loadingChar = false;
     for (const e of chars.values()) { if (!e.ready) { loadingChar = true; break; } }
-    if (et < 10 || loadingChar) { perfAcc = 0; perfN = 0; perfGood = 0; }
+    if (et < 8 || loadingChar) { perfAcc = 0; perfN = 0; perfGood = 0; }
     else if (rawDt > 0.002 && rawDt < 0.25) { perfAcc += rawDt; perfN++; }
-    if (perfN >= 90) {
+    if (perfN >= PERF_WINDOW) {
       const avgMs = (perfAcc / perfN) * 1000; perfAcc = 0; perfN = 0;
       let next = renderScale;
-      if (avgMs > 34) { next = Math.max(0.62, renderScale - 0.14); perfGood = 0; }
-      else if (avgMs > 24) { next = Math.max(0.7, renderScale - 0.1); perfGood = 0; }
-      else if (avgMs < 16.9 && renderScale < 1) { perfGood++; if (perfGood >= 2) { next = Math.min(1, renderScale + 0.08); perfGood = 0; } }
+      // máy yếu (rớt dưới ~55fps) → hạ độ phân giải ngay; mượt đều 60fps → nâng dần lại tối đa 1.0
+      if (avgMs > 26) { next = Math.max(0.55, renderScale - 0.16); perfGood = 0; }
+      else if (avgMs > 20) { next = Math.max(0.6, renderScale - 0.1); perfGood = 0; }
+      else if (avgMs > 18) { next = Math.max(0.68, renderScale - 0.06); perfGood = 0; }
+      else if (avgMs < 16.95 && renderScale < 1) { perfGood++; if (perfGood >= 6) { next = Math.min(1, renderScale + 0.05); perfGood = 0; } }
       else perfGood = 0;
-      if (next !== renderScale) { renderScale = next; applyRenderScale(); }
+      if (next !== renderScale) { renderScale = Math.round(next * 100) / 100; applyRenderScale(); }
       if (window.__danceDebug !== 0) window.__stagePerf = { avgMs: +avgMs.toFixed(1), renderScale: +renderScale.toFixed(2) };
     }
 
@@ -1107,9 +1118,9 @@ const engine = (() => {
     const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
 
     const sp = activeSpecial(now);
-    if (fxSpecial && !sp) fxSpecial = null;
+    if (fxSpecial && !sp) { fxSpecial = null; syncFxDebug(); }
     const camOv = activeCamOverride(now);
-    if (camOverride && !camOv) camOverride = null;
+    if (camOverride && !camOv) { camOverride = null; syncFxDebug(); }
     // ── Góc quay camera kiểu au06.online: auto đạo diễn front → cận cảnh → front → wide (cả phòng) → chéo 45° → duo (38s/vòng) ──
     let mode = camMode;
     if (mode === 'auto') {
@@ -1177,12 +1188,16 @@ const engine = (() => {
     camPos.set(rig.tx + Math.sin(rig.ang) * rig.r, rig.h, rig.tz + Math.cos(rig.ang) * rig.r);
     camTgt.set(rig.tx, rig.ty, rig.tz);
     camera.position.copy(camPos); camera.lookAt(camTgt);
-    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCycle: cur ? cur.cycle : -1, routineStep: cur ? cur.step : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, danceSpeed: DANCE_SPEED, clipSpeed: +(bpmNow / DANCE_REF_BPM * DANCE_SPEED).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
-    const fxDbg = fxDebug();
-    if (window.__stageFx) Object.assign(window.__stageFx, fxDbg); else window.__stageFx = fxDbg;
+    // debug state chỉ cập nhật ~5 lần/giây (không tạo hàng trăm object rác mỗi giây → giảm GC giật hình)
+    danceDbgT += dt; fxDbgT += dt;
+    if (fxDbgT >= 0.2) { fxDbgT = 0; syncFxDebug(); }
+    if (danceDbgT >= 0.2) {
+      danceDbgT = 0;
+      if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCycle: cur ? cur.cycle : -1, routineStep: cur ? cur.step : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, danceSpeed: DANCE_SPEED, clipSpeed: +(bpmNow / DANCE_REF_BPM * DANCE_SPEED).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
+    }
 
     const partyOn = !!(partyInfo && Date.now() < partyInfo.endsAt);
-    if (partyInfo && !partyOn) { partyInfo = null; if (fxSpecial && fxSpecial.type === 'party') fxSpecial = null; }
+    if (partyInfo && !partyOn) { partyInfo = null; if (fxSpecial && fxSpecial.type === 'party') fxSpecial = null; syncFxDebug(); }
     const hostChar = partyOn ? [...chars.values()].find(e => (partyInfo.host?.uniqueId && e.info?.uniqueId === partyInfo.host.uniqueId) || (partyInfo.host?.userId && e.info?.userId === partyInfo.host.userId)) : null;
 
     for (const e of chars.values()) {
@@ -1197,9 +1212,9 @@ const engine = (() => {
         const si = sp.ids.indexOf(e.id);
         if (sp.type === 'dance' || sp.type === 'finish') {
           if (si >= 0) {
-            if (sp.type === 'finish') { tx = [-0.62, -0.21, 0.21, 0.62][Math.min(si, 3)]; tz = 0.5; }
-            else if (sp.mode === 'trio') { tx = [-0.68, 0, 0.68][Math.min(si, 2)]; tz = si === 1 ? 0.58 : 0.46; }
-            else { tx = [-0.46, 0.46][Math.min(si, 1)]; tz = 0.52; }
+            if (sp.type === 'finish') { tx = FINISH_X[Math.min(si, 3)]; tz = 0.5; }
+            else if (sp.mode === 'trio') { tx = TRIO_X[Math.min(si, 2)]; tz = si === 1 ? 0.58 : 0.46; }
+            else { tx = DUO_X[Math.min(si, 1)]; tz = 0.52; }
             ry = 0;
           } else {
             tz = e.tz - 0.42; tx = e.tx * 1.04 + (e.tx > 0 ? 0.1 : e.tx < 0 ? -0.1 : 0);
@@ -1344,21 +1359,24 @@ const engine = (() => {
 
   // ── API hiệu ứng cho lớp giao diện (chụp ảnh 2K, quay video, zoom cận cảnh, Finish, nhảy đôi/ba, DJ, Party) ──
   function fxZoom(id, durMs = 4000) {
-    if (id && chars.has(id)) camOverride = { mode: 'single', ids: [id], until: performance.now() + Math.max(500, Number(durMs) || 4000) };
+    if (id && chars.has(id)) { camOverride = { mode: 'single', ids: [id], until: performance.now() + Math.max(500, Number(durMs) || 4000) }; syncFxDebug(); }
   }
   function fxStart(def = {}) {
     const dur = Number(def.duration) ? Number(def.duration) * 1000 : Math.max(500, Number(def.durationMs) || 5000);
     fxSpecial = { type: def.type || 'dance', mode: def.mode || '', ids: (def.ids || []).filter(Boolean).slice(0, 4), until: performance.now() + dur, t0: performance.now() };
+    syncFxDebug();
   }
   function setParty(info) {
     if (!info || !info.endsAt || Number(info.endsAt) <= Date.now()) {
       partyInfo = null;
       if (fxSpecial && fxSpecial.type === 'party') fxSpecial = null;
+      syncFxDebug();
       return;
     }
     partyInfo = { host: info.host || {}, scene: info.scene || '', sceneName: info.sceneName || '', endsAt: Number(info.endsAt) };
     const hostChar = [...chars.values()].find(e => (partyInfo.host.uniqueId && e.info?.uniqueId === partyInfo.host.uniqueId) || (partyInfo.host.userId && e.info?.userId === partyInfo.host.userId));
     fxSpecial = { type: 'party', mode: '', ids: hostChar ? [hostChar.id] : [], until: performance.now() + Math.max(0, partyInfo.endsAt - Date.now()), t0: performance.now() };
+    syncFxDebug();
   }
   async function capturePhoto(mode, ids, label = '') {
     const m = mode === 'duo' ? 'duo' : mode === 'room' ? 'room' : 'single';
@@ -1423,7 +1441,7 @@ const engine = (() => {
       camOverride = null;
     }
   }
-  function fxClear() { fxSpecial = null; camOverride = null; }
+  function fxClear() { fxSpecial = null; camOverride = null; syncFxDebug(); }
 
   return {
     init, setCharacters, cheer, setCamera, setScene,
