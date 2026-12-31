@@ -1,12 +1,22 @@
 // Bộ máy LIVE: kết nối TikTok LIVE (tiktok-live-connector), xử lý bình luận / quà / vào phòng,
 // dựng danh sách nhân vật trên sân theo mã đồ #CODE, phát trạng thái cho màn hình /stage qua WebSocket.
+// Tích hợp đầy đủ các chức năng trong mục Hướng dẫn của au3d.live:
+//   • Lệnh bình luận: nam/nu, #MÃ, @tên bạn, bt <mã> (72 bảng tên), vc <mã> (72 vòng chân), pt <mã sân>, led <lời chúc>
+//   • Hệ thống điểm: 150 tim = 1 điểm, chia sẻ LIVE = 1 điểm / 10 phút, tối đa 300 điểm, nghỉ 7 ngày về 0
+//   • Lệnh điểm: zoom, doi bo, doi toc, deo canh (1đ) · finish, anh don, anh doi (5đ) · nhay doi, trio, dj, anh phong (10đ)
+//                led (15đ) · video, video doi (20đ) · center (30đ) · party (100đ)
+//   • Bảng quà: Hoa hồng, TikTok, GG, Đỉnh, Que phát sáng, Yêu bạn, Tán thành, Kem ốc quế, Bánh sinh nhật, Bắn tim, OK,
+//               Quả đào, Cỏ bốn lá, Rosa, Cà phê phin, Chú heo may mắn, Hoan hô!, Nước hoa, Nụ hôn nhỏ, Bánh vòng, Thả tim
+//   • Party 2 phút trên sân Party đã chọn (pt), chụp ảnh 2K / quay video 20s lưu vào kho Ảnh chụp / Video
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { TikTokSource } from '../live/tiktok.mjs';
+import { readJson } from './jsonstore.mjs';
 
 const DEFAULT_SETTINGS = {
   handle: 'au3dlive',
   scene: 'mix',                  // 'mix' (sàn mix hero_banner của web) hoặc id 1 trong 31 sân Party (gamethu, mualan, hoanggia…)
-  camera: 'auto',                // auto | full | face | back (góc quay camera kiểu web)
+  camera: 'auto',                // auto | front | wide | side | face | duo | back (góc quay camera kiểu au06)
   title: 'SÀN NHẢY 3D · AU3D.LIVE',
   subtitle: 'Bình luận #MÃ ĐỒ để lên sàn — quà tặng để thả tim, đổi đồ, party!',
   showChat: true,
@@ -65,6 +75,68 @@ const now = () => Date.now();
 function norm(s) {
   return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 }
+const pubUser = (u) => ({ nickname: String(u?.nickname || 'Khách'), uniqueId: String(u?.uniqueId || 'khach') });
+const miniChar = (c) => ({ id: c.id, userId: c.userId, nickname: c.nickname, uniqueId: c.uniqueId });
+
+// ── Hệ thống điểm theo Hướng dẫn ──
+const POINTS_MAX = 300;                       // giữ được nhiều nhất 300 điểm
+const POINTS_TTL_MS = 7 * 24 * 3600 * 1000;   // nghỉ 7 ngày thì về 0
+const SHARE_COOLDOWN_MS = 10 * 60 * 1000;     // chia sẻ LIVE = 1 điểm mỗi 10 phút
+const LIKES_PER_POINT = 150;                  // thả 150 tim = 1 điểm
+const PARTY_MS = 2 * 60 * 1000;               // Party 2 phút
+const LED_COST = 15;
+
+// Lệnh đổi bằng điểm (đúng bảng "Điểm" trong Hướng dẫn)
+const POINT_COMMANDS = [
+  { key: 'video doi', cost: 20, code: 'video_duo' },
+  { key: 'anh phong', cost: 10, code: 'photo_room' },
+  { key: 'nhay doi', cost: 10, code: 'dance_duo' },
+  { key: 'anh don', cost: 5, code: 'photo_single' },
+  { key: 'anh doi', cost: 5, code: 'photo_duo' },
+  { key: 'doi toc', cost: 1, code: 'slot_hair' },
+  { key: 'deo canh', cost: 1, code: 'slot_wing' },
+  { key: 'doi bo', cost: 1, code: 'slot_all' },
+  { key: 'finish', cost: 5, code: 'finish' },
+  { key: 'video', cost: 20, code: 'video_single' },
+  { key: 'center', cost: 30, code: 'center' },
+  { key: 'zoom', cost: 1, code: 'zoom' },
+  { key: 'trio', cost: 10, code: 'dance_trio' },
+  { key: 'party', cost: 100, code: 'party' },
+  { key: 'dj', cost: 10, code: 'dj' },
+];
+
+// Bảng quà → hành động (tên tiếng Việt theo Hướng dẫn + tên tiếng Anh thường gặp của TikTok)
+const GIFT_ACTIONS = {
+  zoom: ['hoa hong', 'rose', 'bong hong'],
+  slot_all: ['tiktok'],
+  slot_hair: ['gg'],
+  slot_face: ['dinh', 'dinh cao', 'thumbs up', 'thumb up'],
+  slot_top: ['que phat sang', 'glow stick', 'light stick'],
+  slot_pants: ['yeu ban', 'love you'],
+  slot_shoes: ['tan thanh', 'agree', 'ok hand'],
+  slot_wing: ['kem oc que', 'oc que', 'ice cream cone', 'ice cream'],
+  gender: ['banh sinh nhat', 'birthday cake', 'cake'],
+  finish: ['ban tim', 'finger heart', 'heart burst', 'blast heart'],
+  photo_single: ['ok', 'ok gesture', 'okay'],
+  photo_duo: ['qua dao', 'peach'],
+  dance_duo: ['co bon la', 'co 4 la', 'four leaf clover', 'clover'],
+  dance_trio: ['rosa'],
+  dj: ['ca phe phin', 'ca phe', 'coffee', 'phin'],
+  photo_room: ['chu heo may man', 'heo may man', 'lucky pig', 'pig'],
+  led: ['hoan ho', 'cheer', 'cheering', 'clap'],
+  video_single: ['nuoc hoa', 'perfume'],
+  video_duo: ['nu hon nho', 'little kiss', 'kiss'],
+  center: ['banh vong', 'banh doughnut', 'doughnut', 'donut'],
+  party: ['tha tim', 'heart me', 'heartme'],
+};
+const GIFT_CODE_BY_NAME = {};
+for (const [code, names] of Object.entries(GIFT_ACTIONS)) for (const n of names) GIFT_CODE_BY_NAME[n] = code;
+// Giá xu theo Hướng dẫn (dùng khi simulate không truyền diamonds)
+const GIFT_PRICES = {
+  'hoa hong': 1, 'tiktok': 1, 'gg': 1, 'dinh': 1, 'que phat sang': 1, 'yeu ban': 1, 'tan thanh': 1, 'kem oc que': 1, 'banh sinh nhat': 1,
+  'ban tim': 5, 'ok': 5, 'qua dao': 5, 'co bon la': 10, 'rosa': 10, 'ca phe phin': 10, 'chu heo may man': 10,
+  'hoan ho': 15, 'nuoc hoa': 20, 'nu hon nho': 20, 'banh vong': 30, 'tha tim': 100,
+};
 
 export function levelInfo(xp) {
   // Mỗi cấp cần 100 XP, tăng dần nhẹ
@@ -76,6 +148,7 @@ export function levelInfo(xp) {
 
 export class LiveEngine {
   constructor({ dataDir, settings = {}, catalog, lookupCode, onBroadcast = () => {}, onSettings = () => {}, onLog = () => {} }) {
+    this.dataDir = dataDir || '.';
     this.catalog = catalog;
     this.lookupCode = lookupCode || (() => null);
     this.onBroadcast = onBroadcast;
@@ -96,14 +169,103 @@ export class LiveEngine {
     this.queue = [];
     this.feed = [];
     this.effect = null;
+    this.party = null;
+    this._partyTimer = null;
+    this.profiles = new Map();     // userId -> { points, nametag, ring, partyPick, ledText, partnerUserId, ... }
+    this._timers = new Set();
+    this._djTimers = new Map();
     this.stats = { comments: 0, gifts: 0, diamonds: 0, likes: 0, joins: 0, follows: 0, shares: 0 };
     this._bTimer = null;
     this._pruneTimer = setInterval(() => this.pruneIdle(), 30_000);
     this._pruneTimer.unref?.();
   }
 
+  // ───────────────────────── nạp dữ liệu tĩnh (72 mẫu bảng tên/vòng chân + sân Party) ─────────────────────────
+  _themes() {
+    if (this.themeList) return this.themeList;
+    let list = [];
+    try {
+      const d = readJson(path.join(this.dataDir, 'fx-themes.json'), {}) || {};
+      list = Array.isArray(d.themes) ? d.themes : [];
+    } catch { list = []; }
+    if (!list.length) {
+      // phương án dự phòng tối thiểu nếu thiếu data/fx-themes.json
+      list = ['hoian', 'cakoi', 'diathan', 'nohong', 'hactrang', 'anhdao', 'traitim', 'phuonglua', 'kimcuong', 'cauvong'].map((id, i) => ({ id, name: id, ringId: i + 1, c1: '#ff4fa3', c2: '#7ce7ff', bg: '#140a2a', motif: 'star' }));
+    }
+    this.themeList = list;
+    this.themeMap = new Map(list.map(t => [String(t.id).toLowerCase(), t]));
+    return list;
+  }
+  _partyScenes() {
+    if (this._scenes) return this._scenes;
+    let arr = [];
+    try {
+      const d = readJson(path.join(this.dataDir, 'stages.json'), null);
+      arr = Array.isArray(d) ? d : (d?.stages || []);
+    } catch { arr = []; }
+    const scenes = arr.filter(x => x && x.kind === 'party').map(x => {
+      const tokens = new Set([norm(x.id), norm(x.id).replace(/[^a-z0-9]/g, '')]);
+      const cmd = norm(x.cmd || '');
+      if (cmd.startsWith('pt ')) tokens.add(cmd.slice(3).trim());
+      if (x.name) tokens.add(norm(x.name));
+      return { id: x.id, name: x.name || x.id, tokens: [...tokens], source: x.source || 'au3d' };
+    });
+    this._scenes = scenes;
+    return scenes;
+  }
+  _resolveScene(raw) {
+    const key = norm(raw).replace(/^pt\s+/, '').replace(/[^a-z0-9_\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!key) return null;
+    const key2 = key.replace(/[^a-z0-9]/g, '');
+    const scenes = this._partyScenes();
+    return scenes.find(s => s.id.toLowerCase() === key || s.tokens.includes(key) || s.tokens.includes(key2)) || null;
+  }
+
+  // ───────────────────────── hồ sơ người chơi (điểm + bảng tên + vòng chân + lời nhắn LED) ─────────────────────────
+  _pkey(user) { return String(user?.userId || user?.id || user?.uniqueId || ''); }
+  _profile(user) {
+    const key = this._pkey(user) || 'u_anon';
+    let p = this.profiles.get(key);
+    if (!p) {
+      p = { userId: key, nickname: user?.nickname || 'Khách', uniqueId: user?.uniqueId || 'khach', points: 0, pointsAt: now(), nametag: '', ring: '', partyPick: '', ledText: '', partnerUserId: '', likeAcc: 0, lastShareAt: 0, prevDj: null, djUntil: 0 };
+      this.profiles.set(key, p);
+    } else {
+      if (user?.nickname) p.nickname = user.nickname;
+      if (user?.uniqueId) p.uniqueId = user.uniqueId;
+      // nghỉ 7 ngày → về 0 điểm
+      if (p.points > 0 && p.pointsAt && now() - p.pointsAt > POINTS_TTL_MS) { p.points = 0; p.pointsAt = now(); p.likeAcc = 0; }
+    }
+    return p;
+  }
+  _addPoints(user, n, why = '') {
+    const p = this._profile(user);
+    if (!(n > 0)) return 0;
+    const before = p.points;
+    p.points = Math.min(POINTS_MAX, p.points + n);
+    p.pointsAt = now();
+    const added = p.points - before;
+    if (added > 0 && why) this._feed('points', { ...pubUser(user), text: `+${added} điểm (${why}) · tổng ${p.points}/${POINTS_MAX}` });
+    return added;
+  }
+  _spendPoints(user, cost) {
+    const p = this._profile(user);
+    if (p.points < cost) return false;
+    p.points -= cost; p.pointsAt = now();
+    return true;
+  }
+  _notice(text, level = 'info') {
+    this._feed('system', { text, level });
+    this._emitEvent({ kind: 'notice', text, level, at: now() });
+  }
+
   // ───────────────────────── trạng thái ─────────────────────────
+  activeScene() {
+    return this.party && this.party.endsAt > now() ? this.party.scene : this.settings.scene;
+  }
   publicState(forAdmin = false) {
+    const pr = this.party && this.party.endsAt > now()
+      ? { ...this.party, remainingMs: Math.max(0, this.party.endsAt - now()), host: { ...this.party.host } }
+      : null;
     return {
       connected: this.connected,
       connecting: this.connecting,
@@ -115,11 +277,15 @@ export class LiveEngine {
       startedAt: this.startedAt,
       settings: this.settings,
       stats: this.stats,
-      characters: this.characters.map(c => ({ ...c })),
+      characters: this.characters.map(c => {
+        const p = this._profile({ userId: c.userId, uniqueId: c.uniqueId, nickname: c.nickname });
+        return { ...c, points: p.points, nametag: p.nametag || '', ring: p.ring || '', partner: p.partnerUserId || '' };
+      }),
       queue: this.queue.map(q => ({ id: q.id, nickname: q.nickname, uniqueId: q.uniqueId, gender: q.gender })),
       feed: this.feed.slice(0, forAdmin ? 60 : 25),
       effect: this.effect,
-      scene: this.settings.scene,
+      party: pr,
+      scene: this.activeScene(),
       title: this.settings.title,
       subtitle: this.settings.subtitle,
       updatedAt: now(),
@@ -149,6 +315,16 @@ export class LiveEngine {
 
   _log(...a) {
     this.onLog(...a);
+  }
+
+  _later(ms, fn) {
+    const t = setTimeout(() => {
+      this._timers.delete(t);
+      try { fn(); } catch { /* ignore */ }
+    }, ms);
+    t.unref?.();
+    this._timers.add(t);
+    return t;
   }
 
   // ───────────────────────── kết nối TikTok ─────────────────────────
@@ -251,6 +427,21 @@ export class LiveEngine {
     return this.characters.find(c => c.userId === userId) || null;
   }
 
+  _findUser(raw) {
+    const q = String(raw || '').replace(/^@+/, '').toLowerCase();
+    const qn = norm(q);
+    if (!q) return null;
+    const hit = (x) => {
+      const u = String(x.uniqueId || '').toLowerCase();
+      const n = norm(x.nickname || '');
+      return (u && u === q) || (u && u.startsWith(q)) || (n && (n === qn || n.startsWith(qn)));
+    };
+    for (const c of this.characters) if (hit(c)) return { userId: c.userId, uniqueId: c.uniqueId, nickname: c.nickname };
+    for (const c of this.queue) if (hit(c)) return { userId: c.userId, uniqueId: c.uniqueId, nickname: c.nickname };
+    for (const [k, p] of this.profiles) if (hit(p)) return { userId: k, uniqueId: p.uniqueId, nickname: p.nickname };
+    return null;
+  }
+
   _newChar(user, extra = {}) {
     const gender = extra.gender || 'female';
     const base = {
@@ -269,6 +460,7 @@ export class LiveEngine {
       lastActive: now(),
       pinned: false,
     };
+    this._profile({ userId: user.userId, uniqueId: user.uniqueId, nickname: user.nickname });
     return Object.assign(base, extra);
   }
 
@@ -303,6 +495,14 @@ export class LiveEngine {
     return { char: ch, isNew: true, queued: false };
   }
 
+  _ensureChar(user, extra = {}) {
+    let ch = this._findChar(user.userId);
+    if (ch) { ch.lastActive = now(); return ch; }
+    const g = extra.gender || 'female';
+    const res = this._addToStage(user, { gender: g, slots: extra.slots && Object.keys(extra.slots).length ? extra.slots : this._outfitFor(g), ...extra });
+    return res.char || null;
+  }
+
   _outfitFor(gender) {
     try {
       const r = this.catalog?.randomOutfit?.(gender === 'male' ? 'male' : 'female', Math.random() < 0.3, this.isAvailable || null);
@@ -328,6 +528,25 @@ export class LiveEngine {
     return { slots: out, gender };
   }
 
+  // Đổi 1 ô đồ / cả bộ / nam↔nữ (dùng chung cho lệnh điểm và quà tặng)
+  _changeSlot(char, slot) {
+    const g = ['female', 'male', 'baby_female', 'baby_male'].includes(char.gender) ? char.gender : 'female';
+    const slots = { ...(char.slots || {}) };
+    if (slot === 'all') { char.slots = this._outfitFor(g); return { ok: true, name: 'bộ đồ ngẫu nhiên' }; }
+    if (slot === 'gender') {
+      const ng = g === 'male' ? 'female' : 'male';
+      char.gender = ng; char.slots = this._outfitFor(ng);
+      return { ok: true, name: ng === 'male' ? 'Nam' : 'Nữ' };
+    }
+    const it = this.catalog?.randomSlot?.(g, slot);
+    if (!it?.oid) return { ok: false };
+    if (slot === 'top' || slot === 'pants') delete slots.set;
+    if (slot === 'set') { delete slots.top; delete slots.pants; }
+    slots[slot] = { oid: it.oid, name: it.name || '', oid_cover: it.covers };
+    char.slots = slots;
+    return { ok: true, name: it.name || slot };
+  }
+
   _addXp(char, amount) {
     if (!char) return;
     const before = levelInfo(char.xp).level;
@@ -339,6 +558,191 @@ export class LiveEngine {
     }
   }
 
+  _applyTheme(user, kind, rawId) {
+    const id = norm(rawId).replace(/[^a-z0-9_]/g, '');
+    const p = this._profile(user);
+    const fu = pubUser(user);
+    if (kind === 'ring' && (id === 'tat' || id === 'off' || id === '0' || id === 'khong' || id === 'none')) {
+      p.ring = '';
+      this._notice(`@${user.uniqueId} đã tắt vòng chân`, 'info');
+      this._emitEvent({ kind: 'fx', action: { type: 'ring', themeId: 'tat', themeName: 'Không vòng', user: fu }, title: '💫 VÒNG CHÂN', subtitle: `@${user.uniqueId} · Không vòng`, ...fu, at: now() });
+      this._emitState();
+      return;
+    }
+    const th = this._themes().find(t => String(t.id).toLowerCase() === id) || null;
+    if (!th) {
+      const sample = this._themes().slice(0, 8).map(t => t.id).join(', ');
+      this._notice(`Không có mẫu ${kind === 'nametag' ? 'bảng tên' : 'vòng chân'} "${rawId}" — 72 mẫu xem ở /bang-ten-vong-chan (vd: ${sample}…)`, 'warn');
+      return;
+    }
+    if (kind === 'nametag') p.nametag = th.id; else p.ring = th.id;
+    this._feed('system', { text: `@${user.uniqueId} đổi ${kind === 'nametag' ? 'bảng tên' : 'vòng chân'}: ${th.name}` });
+    this._emitEvent({ kind: 'fx', action: { type: kind, themeId: th.id, themeName: th.name, c1: th.c1, c2: th.c2, user: fu }, title: kind === 'nametag' ? '🏷️ BẢNG TÊN' : '💫 VÒNG CHÂN', subtitle: `@${user.uniqueId} · ${th.name}`, ...fu, at: now() });
+    this._emitState();
+  }
+
+  _showLed(user) {
+    const p = this._profile(user);
+    const fu = pubUser(user);
+    const msg = String(p.ledText || '').trim().slice(0, 100) || `Chào cả phòng từ @${user.uniqueId}!`;
+    const ev = { kind: 'fx', action: { type: 'led', text: msg, user: fu }, title: '📺 MÀN LED', subtitle: `@${user.uniqueId}: ${msg}`, ...fu, at: now() };
+    this.effect = { id: uid(), kind: 'fx', ...ev };
+    this._emitEvent(ev);
+    this._feed('led', { ...fu, text: 'màn LED: ' + msg });
+  }
+
+  _pickPartner(char, p) {
+    if (p?.partnerUserId) {
+      const c = this.characters.find(x => x.userId === p.partnerUserId && x.id !== char.id);
+      if (c) return c;
+    }
+    return this.characters.find(x => x.id !== char.id) || null;
+  }
+
+  _giftCode(giftName) {
+    const raw = norm(giftName);
+    const variants = [raw, raw.replace(/\s*\(.*?\)\s*/g, '').trim(), raw.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()];
+    for (const v of variants) {
+      if (GIFT_CODE_BY_NAME[v]) return GIFT_CODE_BY_NAME[v];
+      if (v.endsWith('!' ) && GIFT_CODE_BY_NAME[v.replace(/!+$/, '').trim()]) return GIFT_CODE_BY_NAME[v.replace(/!+$/, '').trim()];
+    }
+    return '';
+  }
+
+  // ───────────────────────── chạy hành động (lệnh điểm / quà tặng) ─────────────────────────
+  _runAction(user, char, p, code, opts = {}) {
+    const actor = { id: char?.id || '', nickname: user.nickname, uniqueId: user.uniqueId, userId: user.userId };
+    const emit = (action, title, subtitle) => {
+      const ev = { kind: 'fx', action, title, subtitle, nickname: user.nickname, uniqueId: user.uniqueId, at: now() };
+      this.effect = { id: uid(), kind: 'fx', ...ev };
+      this._emitEvent(ev);
+    };
+    switch (code) {
+      case 'zoom': {
+        const dur = 4;
+        emit({ type: 'zoom', user: actor, duration: dur }, '🔍 CẬN CẢNH', `@${user.uniqueId} · ${dur}s`);
+        break;
+      }
+      case 'slot_all': case 'slot_hair': case 'slot_face': case 'slot_top': case 'slot_pants': case 'slot_shoes': case 'slot_wing': case 'gender': {
+        const slot = code === 'gender' ? 'gender' : code.slice(5);
+        const r = this._changeSlot(char, slot);
+        if (!r.ok) { this._notice(`Không đổi được ${slot} cho @${user.uniqueId}`, 'warn'); break; }
+        const names = { all: 'cả bộ đồ', hair: 'kiểu tóc', face: 'gương mặt', top: 'áo', pants: 'quần/váy', shoes: 'giày', wing: 'cánh 3D', gender: 'nam/nữ' };
+        emit({ type: 'change', slot, name: r.name, user: actor }, '✨ ĐỔI ĐỒ', `@${user.uniqueId} · đổi ${names[slot] || slot}: ${r.name}`);
+        break;
+      }
+      case 'finish': {
+        const dur = Number(opts.duration) || 18;
+        const users = [actor];
+        for (const c of this.characters) { if (users.length >= 4) break; if (c.id !== char.id) users.push(miniChar(c)); }
+        emit({ type: 'finish', users, duration: dur }, '💥 FINISH!', `@${user.uniqueId} · nhảy Finish ${dur}s · ${users.length} người`);
+        break;
+      }
+      case 'photo_single':
+        emit({ type: 'photo', mode: 'single', users: [actor], quality: '2K' }, '📸 CHỤP ẢNH 2K', `@${user.uniqueId} · ảnh đơn`);
+        break;
+      case 'photo_duo': {
+        const partner = this._pickPartner(char, p);
+        const users = [actor]; if (partner) users.push(miniChar(partner));
+        emit({ type: 'photo', mode: partner ? 'duo' : 'single', users, quality: '2K' }, '📸 CHỤP ẢNH ĐÔI 2K', `@${user.uniqueId}${partner ? ' & @' + partner.uniqueId : ''}`);
+        break;
+      }
+      case 'photo_room': {
+        const users = this.characters.map(miniChar);
+        emit({ type: 'photo', mode: 'room', users, quality: '2K' }, '📸 CHỤP ẢNH CẢ PHÒNG 2K', `@${user.uniqueId} · ${users.length} người`);
+        break;
+      }
+      case 'dance_duo': {
+        const partner = this._pickPartner(char, p);
+        const users = [actor]; if (partner) users.push(miniChar(partner));
+        const dur = Number(opts.duration) || 40;
+        emit({ type: 'dance', mode: partner ? 'duo' : 'solo', users, duration: dur }, '💃 NHẢY ĐÔI', `@${user.uniqueId}${partner ? ' & @' + partner.uniqueId : ''} · ${dur}s`);
+        break;
+      }
+      case 'dance_trio': {
+        const users = [actor];
+        const cand = [this._pickPartner(char, p), ...this.characters];
+        for (const c of cand) { if (users.length >= 3) break; if (c && c.id !== char.id && !users.some(u => u.id === c.id)) users.push(miniChar(c)); }
+        const dur = Number(opts.duration) || 40;
+        emit({ type: 'dance', mode: 'trio', users, duration: dur }, '🕺 NHẢY BA NGƯỜI', `@${user.uniqueId} · ${users.length} người · ${dur}s`);
+        break;
+      }
+      case 'dj': {
+        const dur = 90;
+        const active = p.djUntil && p.djUntil > now();
+        const prev = active ? p.prevDj : (char.slots?.dj || null);
+        const r = this._changeSlot(char, 'dj');
+        if (!r.ok) { this._notice('Không có bàn DJ khả dụng', 'warn'); break; }
+        if (!active) p.prevDj = prev;
+        p.djUntil = now() + dur * 1000;
+        const id = char.id;
+        if (this._djTimers.has(id)) clearTimeout(this._djTimers.get(id));
+        const t = this._later(dur * 1000, () => {
+          this._djTimers.delete(id);
+          const c = this.characters.find(x => x.id === id); if (!c) return;
+          const pr = this._profile({ userId: c.userId, uniqueId: c.uniqueId, nickname: c.nickname });
+          const slots = { ...(c.slots || {}) };
+          if (pr.prevDj) slots.dj = pr.prevDj; else delete slots.dj;
+          c.slots = slots; pr.djUntil = 0; pr.prevDj = null;
+          this._notice(`@${c.uniqueId} rời bàn DJ`, 'info');
+          this._emitEvent({ kind: 'fx', action: { type: 'dj_end', user: miniChar(c) }, title: '🎧 HẾT BÀN DJ', subtitle: '@' + c.uniqueId, nickname: c.nickname, uniqueId: c.uniqueId, at: now() });
+          this._emitState();
+        });
+        this._djTimers.set(id, t);
+        emit({ type: 'dj', user: actor, duration: dur, itemName: r.name }, '🎧 BÀN DJ', `@${user.uniqueId} đứng bàn DJ ${dur}s · ${r.name}`);
+        break;
+      }
+      case 'center': {
+        const i = this.characters.indexOf(char);
+        if (i > 0) { this.characters.splice(i, 1); this.characters.unshift(char); }
+        emit({ type: 'center', user: actor }, '👑 VỊ TRÍ CENTER', `@${user.uniqueId} đứng vị trí Center`);
+        break;
+      }
+      case 'party': this._openParty(user, char, p, emit); break;
+      case 'led': this._showLed(user); break;
+      case 'video_single': {
+        const dur = 20;
+        emit({ type: 'video', mode: 'single', users: [actor], duration: dur }, '🎬 QUAY VIDEO', `@${user.uniqueId} · 1 người · ${dur}s`);
+        break;
+      }
+      case 'video_duo': {
+        const partner = this._pickPartner(char, p);
+        const users = [actor]; if (partner) users.push(miniChar(partner));
+        const dur = 20;
+        emit({ type: 'video', mode: partner ? 'duo' : 'single', users, duration: dur }, '🎬 QUAY VIDEO ĐÔI', `@${user.uniqueId}${partner ? ' & @' + partner.uniqueId : ''} · ${dur}s`);
+        break;
+      }
+      default: break;
+    }
+  }
+
+  _openParty(user, ch, p, emit) {
+    const scenes = this._partyScenes();
+    const chosen = (p.partyPick && scenes.find(s => s.id === p.partyPick)) || scenes.find(s => s.id === 'hoian') || scenes.find(s => s.id === 'sinhnhat') || scenes[0];
+    if (!chosen) { this._notice('Chưa có dữ liệu sân Party', 'warn'); return; }
+    const i = this.characters.indexOf(ch);
+    if (i > 0) { this.characters.splice(i, 1); this.characters.unshift(ch); }
+    const endsAt = now() + PARTY_MS;
+    this.party = { host: { userId: user.userId, nickname: user.nickname, uniqueId: user.uniqueId }, scene: chosen.id, sceneName: chosen.name, startedAt: now(), endsAt };
+    if (this._partyTimer) clearTimeout(this._partyTimer);
+    this._partyTimer = setTimeout(() => this._endParty(), PARTY_MS);
+    this._partyTimer.unref?.();
+    emit({ type: 'party', host: { nickname: user.nickname, uniqueId: user.uniqueId }, scene: chosen.id, sceneName: chosen.name, duration: 120, endsAt }, '🎉 PARTY 2 PHÚT', `@${user.uniqueId} mở Party · ${chosen.name}`);
+    this._feed('system', { text: `@${user.uniqueId} mở Party 2 phút tại sân ${chosen.name}` });
+  }
+
+  _endParty() {
+    if (!this.party) return;
+    const old = this.party;
+    this.party = null;
+    if (this._partyTimer) { clearTimeout(this._partyTimer); this._partyTimer = null; }
+    this._feed('system', { text: `Party của @${old.host.uniqueId} đã kết thúc` });
+    this._emitEvent({ kind: 'fx', action: { type: 'party_end', scene: old.scene, sceneName: old.sceneName, host: old.host }, title: '🎉 HẾT PARTY', subtitle: `${old.sceneName} · ${old.host.nickname}`, nickname: old.host.nickname, uniqueId: old.host.uniqueId, at: now() });
+    this._emitState();
+  }
+  endParty() { this._endParty(); }
+
+  // ───────────────────────── bình luận → lệnh ─────────────────────────
   _onChat(ev) {
     const user = this._user(ev);
     const text = String(ev.text || '').trim().slice(0, 300);
@@ -348,9 +752,26 @@ export class LiveEngine {
     this._emitEvent({ kind: 'chat', ...user, text });
 
     const normText = norm(text);
-    const maleHint = /\b(nam|male|boy|anh)\b/.test(normText);
-    const femaleHint = /\b(nu|female|girl|chi|em)\b/.test(normText);
+    const compact = normText.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const maleHint = /\b(nam|male|boy)\b/.test(normText);
+    const femaleHint = /\b(nu|female|girl)\b/.test(normText);
     const genderHint = maleHint ? 'male' : femaleHint ? 'female' : null;
+    const p = this._profile(user);
+
+    // 0) @tên bạn — chọn người nhảy cùng
+    const atMatch = text.match(/@([A-Za-z0-9._\p{L}]+)/u);
+    if (atMatch) {
+      const target = this._findUser(atMatch[1]);
+      if (target && target.userId !== user.userId) {
+        p.partnerUserId = target.userId;
+        this._feed('system', { text: `@${user.uniqueId} chọn @${target.uniqueId} làm bạn nhảy cùng` });
+        this._emitEvent({ kind: 'fx', action: { type: 'partner', user: pubUser(user), partner: pubUser(target) }, title: '💞 BẠN NHẢY', subtitle: `@${user.uniqueId} chọn @${target.uniqueId}`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() });
+        this._emitState();
+      } else if (!target) {
+        this._notice(`Không tìm thấy người dùng @${atMatch[1]} trên sàn`, 'warn');
+      }
+      if (text.replace(atMatch[0], '').trim() === '') return;
+    }
 
     // 1) Mã đồ #CODE
     const codeMatch = text.match(/#([A-Za-z0-9]{3,8})\b/);
@@ -358,21 +779,93 @@ export class LiveEngine {
       const raw = codeMatch[1].toUpperCase();
       const codeObj = this.lookupCode(raw);
       if (!codeObj) {
-        this._feed('system', { text: `Không tìm thấy mã #${raw}`, level: 'warn' });
+        this._notice(`Không tìm thấy mã #${raw}`, 'warn');
         return;
       }
       const existing = this._findChar(user.userId);
       const g = genderHint || existing?.gender || 'female';
       const res = this._slotFromCode(codeObj, g);
       const out = this._addToStage(user, { gender: res.gender, code: raw, outfitName: codeObj.outfit_name || '', slots: res.slots });
-      if (res.char) this._addXp(res.char, 10);
-      else if (res.queued) this._feed('system', { text: `@${user.uniqueId} ơi, sàn đầy rồi — bạn đang ở hàng chờ nhé!` });
+      if (out.char) this._addXp(out.char, 10);
+      else if (out.queued) this._notice(`@${user.uniqueId} ơi, sàn đầy rồi — bạn đang ở hàng chờ nhé!`);
       this._emitState();
       return;
     }
 
-    // 2) random
-    if (/\b(random|rand|ngau nhien|doi do|doi|mix)\b/.test(normText) || /ngẫu nhiên/.test(text)) {
+    // 2) bt <mã> / vc <mã> — 72 bảng tên / 72 vòng chân
+    let m = compact.match(/^bt\s+([a-z0-9_]+)$/);
+    if (m) { this._ensureChar(user); this._applyTheme(user, 'nametag', m[1]); return; }
+    m = compact.match(/^vc\s+([a-z0-9_]+)$/);
+    if (m) { this._ensureChar(user); this._applyTheme(user, 'ring', m[1]); return; }
+    if (compact === 'bt' || compact === 'vc') {
+      this._notice(`Gõ "${compact} <mã>" để đổi ${compact === 'bt' ? 'bảng tên' : 'vòng chân'} — 72 mẫu (vd: ${this._themes().slice(0, 6).map(t => t.id).join(', ')}…)`, 'info');
+      return;
+    }
+
+    // 3) pt <mã sân> — chọn sân Party trước khi mở
+    m = compact.match(/^pt(?:\s+(.+))?$/);
+    if (m) {
+      if (!m[1]) { this._notice('Gõ "pt <mã sân>" — vd: pt tet, pt hoian, pt anhdao (xem /san-party)', 'info'); return; }
+      const sc = this._resolveScene(m[1]);
+      if (!sc) { this._notice(`Không tìm thấy sân Party "${m[1]}" — xem danh sách ở /san-party`, 'warn'); return; }
+      p.partyPick = sc.id;
+      this._feed('system', { text: `@${user.uniqueId} chọn sân Party: ${sc.name}` });
+      this._emitEvent({ kind: 'fx', action: { type: 'pt', scene: sc.id, sceneName: sc.name, user: pubUser(user) }, title: '🎪 CHỌN SÂN PARTY', subtitle: `${sc.name} · tặng Thả tim (100 xu) hoặc 100 điểm "party" để mở`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() });
+      this._emitState();
+      return;
+    }
+
+    // 4) led <lời chúc> (ghi trước) / led (15 điểm — hạ màn LED)
+    m = text.match(/^\s*led(?:\s+([\s\S]*))?$/i);
+    if (m) {
+      const rest = String(m[1] || '').trim();
+      if (rest) {
+        p.ledText = rest.slice(0, 100);
+        this._notice(`@${user.uniqueId} đã ghi lời nhắn LED: "${p.ledText}" — gõ "led" (${LED_COST} điểm) hoặc tặng Hoan hô! để hạ màn LED`, 'info');
+        const ev = { kind: 'fx', action: { type: 'led_saved', text: p.ledText, user: pubUser(user) }, title: '✍️ ĐÃ GHI LỜI NHẮN LED', subtitle: `@${user.uniqueId}: ${p.ledText}`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() };
+        this.effect = { id: uid(), kind: 'fx', ...ev };
+        this._emitEvent(ev);
+        this._emitState();
+        return;
+      }
+      if (!this._spendPoints(user, LED_COST)) {
+        this._notice(`@${user.uniqueId} cần ${LED_COST} điểm để hạ màn LED (đang có ${p.points} điểm — thả tim: 150 tim = 1 điểm)`, 'warn');
+        this._emitState();
+        return;
+      }
+      const char = this._ensureChar(user);
+      if (char) this._feed('system', { text: `@${user.uniqueId} dùng ${LED_COST} điểm cho "led" (còn ${p.points} điểm)` });
+      this._showLed(user);
+      this._emitState();
+      return;
+    }
+
+    // 5) Lệnh điểm (zoom, doi bo, doi toc, deo canh, finish, anh don, anh doi, nhay doi, trio, dj, anh phong, video, video doi, center, party)
+    if (compact) {
+      const cmd = POINT_COMMANDS.find(c => compact === c.key);
+      if (cmd) {
+        if (!this._spendPoints(user, cmd.cost)) {
+          this._notice(`@${user.uniqueId} cần ${cmd.cost} điểm cho "${cmd.key}" — đang có ${p.points} điểm (thả 150 tim = 1 điểm, chia sẻ LIVE = 1 điểm/10 phút)`, 'warn');
+          this._emitState();
+          return;
+        }
+        const existing = this._findChar(user.userId);
+        const char = this._ensureChar(user, { gender: genderHint || existing?.gender || 'female' });
+        if (!char) {
+          p.points += cmd.cost;
+          this._notice(`@${user.uniqueId} ơi, sàn đầy (đang ở hàng chờ) — chưa dùng được "${cmd.key}"`, 'warn');
+          this._emitState();
+          return;
+        }
+        this._feed('system', { text: `@${user.uniqueId} dùng ${cmd.cost} điểm cho "${cmd.key}" (còn ${p.points} điểm)` });
+        this._runAction(user, char, p, cmd.code);
+        this._emitState();
+        return;
+      }
+    }
+
+    // 6) Random bộ đồ miễn phí
+    if (/\b(random|rand|ngau nhien|mix)\b/.test(normText)) {
       const existing = this._findChar(user.userId);
       const g = genderHint || existing?.gender || 'female';
       const slots = this._outfitFor(g);
@@ -382,7 +875,7 @@ export class LiveEngine {
       return;
     }
 
-    // 3) đổi giới tính
+    // 7) đổi giới tính / lên sàn bằng "nam" hoặc "nu"
     if (genderHint && normText.replace(/[^a-z ]/g, '').trim().split(/\s+/).length <= 2) {
       const existing = this._findChar(user.userId);
       const g = genderHint;
@@ -398,7 +891,7 @@ export class LiveEngine {
       return;
     }
 
-    // 4) bình luận thường → lên sàn nếu bật
+    // 8) bình luận thường → lên sàn nếu bật
     if (this.settings.autoOnComment) {
       const existing = this._findChar(user.userId) || this.queue.find(q => q.userId === user.userId);
       if (existing) { existing.lastActive = now(); this._addXp(this._findChar(user.userId), 3); }
@@ -431,12 +924,23 @@ export class LiveEngine {
     this.stats.diamonds += diamonds;
     this._feed('gift', { ...user, text: `tặng ${giftName} ×${count}`, giftName, count, diamonds, giftImage: ev.giftImage || '' });
 
-    let res = { char: this._findChar(user.userId) };
-    if (!res.char && this.settings.autoOnGift) res = this._addToStage(user, { gender: 'female', slots: this._outfitFor('female') });
-    if (res.char) {
-      res.char.diamonds += diamonds;
-      res.char.lastActive = now();
-      this._addXp(res.char, diamonds * 10 + count * 5);
+    let ch = this._findChar(user.userId);
+    if (!ch && this.settings.autoOnGift) ch = this._ensureChar(user, { gender: 'female' });
+    if (ch) {
+      ch.diamonds += diamonds;
+      ch.lastActive = now();
+      this._addXp(ch, diamonds * 10 + count * 5);
+    }
+    const p = this._profile(user);
+    const code = this._giftCode(giftName);
+    if (code) {
+      const char = ch || this._ensureChar(user, { gender: 'female' });
+      if (char) {
+        this._feed('system', { text: `🎁 @${user.uniqueId} tặng ${giftName} → ${code}` });
+        this._runAction(user, char, p, code, { gift: true });
+        this._emitState();
+        return;
+      }
     }
     const effect = { id: uid(), kind: 'gift', title: giftName.toUpperCase(), subtitle: `@${user.uniqueId} ×${count}${diamonds ? ' · ' + diamonds + ' xu' : ''}`, nickname: user.nickname, uniqueId: user.uniqueId, giftName, count, diamonds, at: now() };
     this.effect = effect;
@@ -448,14 +952,37 @@ export class LiveEngine {
     const user = this._user(ev);
     const count = Math.max(1, Number(ev.count) || 1);
     this.stats.likes += count;
+    const p = this._profile(user);
+    p.likeAcc = (p.likeAcc || 0) + count;
+    const gain = Math.floor(p.likeAcc / LIKES_PER_POINT);
+    if (gain > 0) {
+      p.likeAcc -= gain * LIKES_PER_POINT;
+      const added = this._addPoints(user, gain, 'thả tim');
+      if (added > 0) {
+        this._emitEvent({ kind: 'fx', action: { type: 'points', gain: added, total: p.points, user: pubUser(user) }, title: `❤️ +${added} ĐIỂM`, subtitle: `@${user.uniqueId} · tổng ${p.points} điểm`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() });
+      }
+    }
     this._emitEvent({ kind: 'like', ...user, count });
     this._emitState();
   }
 
   _onFollow(ev, kind) {
     const user = this._user(ev);
-    if (kind === 'follow') this.stats.follows++; else this.stats.shares++;
-    this._feed(kind, { ...user, text: kind === 'follow' ? 'đã theo dõi kênh' : 'đã chia sẻ LIVE' });
+    if (kind === 'follow') {
+      this.stats.follows++;
+      this._feed(kind, { ...user, text: 'đã theo dõi kênh' });
+    } else {
+      this.stats.shares++;
+      this._feed(kind, { ...user, text: 'đã chia sẻ LIVE' });
+      const p = this._profile(user);
+      if (!p.lastShareAt || now() - p.lastShareAt >= SHARE_COOLDOWN_MS) {
+        p.lastShareAt = now();
+        const added = this._addPoints(user, 1, 'chia sẻ LIVE');
+        if (added > 0) {
+          this._emitEvent({ kind: 'fx', action: { type: 'points', gain: added, total: p.points, user: pubUser(user) }, title: `❤️ +${added} ĐIỂM`, subtitle: `@${user.uniqueId} chia sẻ LIVE · tổng ${p.points} điểm`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() });
+        }
+      }
+    }
     this._emitEvent({ kind, ...user });
     this._emitState();
   }
@@ -490,7 +1017,6 @@ export class LiveEngine {
       // danh sách YouTube: nhận mảng youtubeUrls hoặc chuỗi nhiều dòng; vẫn nhận youtubeUrl đơn (tương thích cũ)
       if (p.youtubeUrls !== undefined) cur.youtubeUrls = Array.isArray(p.youtubeUrls) ? p.youtubeUrls : String(p.youtubeUrls || '').split(/\r?\n/);
       else if (p.youtubeUrl !== undefined && !Array.isArray(p.youtubeUrl)) cur.youtubeUrls = String(p.youtubeUrl || '').trim() ? [String(p.youtubeUrl).trim()] : [];
-      if (p.youtubeUrl !== undefined && !Array.isArray(p.youtubeUrl) && p.youtubeUrls === undefined) { /* đã xử lý ở trên */ }
       if (p.url !== undefined) cur.url = String(p.url || '').trim().slice(0, 500);
       if (p.volume !== undefined && Number.isFinite(Number(p.volume))) cur.volume = clamp(Math.round(Number(p.volume)), 0, 100);
       if (p.bpm !== undefined && Number.isFinite(Number(p.bpm))) cur.bpm = clamp(Math.round(Number(p.bpm)), 60, 200);
@@ -560,6 +1086,9 @@ export class LiveEngine {
     this.characters = [];
     this.queue = [];
     this.effect = null;
+    if (this.party) { this.party = null; if (this._partyTimer) { clearTimeout(this._partyTimer); this._partyTimer = null; } }
+    for (const t of this._timers) clearTimeout(t);
+    this._timers.clear(); this._djTimers.clear();
     this._feed('system', { text: 'Đã dọn sạch sân khấu' });
     this._emitState();
   }
@@ -592,17 +1121,22 @@ export class LiveEngine {
     if (type === 'follow') { this._onSourceEvent('follow', { user }); return { ok: true }; }
     if (type === 'share') { this._onSourceEvent('share', { user }); return { ok: true }; }
     if (type === 'gift') {
-      this._onSourceEvent('gift', { user, giftName: payload.giftName || 'Hoa hồng', count: Number(payload.count) || 1, totalDiamonds: Number(payload.diamonds) || 1 });
+      const giftName = String(payload.giftName || 'Hoa hồng');
+      const diamonds = payload.diamonds !== undefined ? Math.max(0, Number(payload.diamonds) || 0) : (GIFT_PRICES[norm(giftName)] ?? 1);
+      this._onSourceEvent('gift', { user, giftName, count: Number(payload.count) || 1, totalDiamonds: diamonds });
       return { ok: true };
     }
-    // chat: hỗ trợ text = '#MÃ' | 'random' | 'nam' | 'nu' | câu bất kỳ
-    const text = String(payload.text ?? payload.message ?? 'Xin chào sàn diễn!').slice(0, 200);
+    // chat: hỗ trợ mọi lệnh trong Hướng dẫn (nam/nu, #MÃ, @tên, bt, vc, pt, led, điểm…) + câu bất kỳ
+    const text = String(payload.text ?? payload.message ?? 'Xin chào sàn diễn!').slice(0, 300);
     this._onSourceEvent('chat', { user, text });
     return { ok: true };
   }
 
   close() {
     clearInterval(this._pruneTimer);
+    if (this._partyTimer) clearTimeout(this._partyTimer);
+    for (const t of this._timers) clearTimeout(t);
+    this._timers.clear();
     try { this.source?.disconnect(true); } catch { /* ignore */ }
   }
 }

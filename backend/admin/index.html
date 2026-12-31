@@ -160,6 +160,7 @@
     <button class="nav-item" data-view="stage"><span class="ico">📺</span> Màn hình LIVE</button>
     <button class="nav-item" data-view="chars"><span class="ico">🕺</span> Nhân vật &amp; Sân khấu</button>
     <button class="nav-item" data-view="codes"><span class="ico">#️⃣</span> Mã đồ</button>
+    <button class="nav-item" data-view="media"><span class="ico">📸</span> Ảnh &amp; Video</button>
     <button class="nav-item" data-view="site"><span class="ico">🌐</span> Cài đặt Website</button>
     <button class="nav-item" data-view="deploy"><span class="ico">📦</span> Cập nhật code</button>
     <div class="side-foot">
@@ -354,7 +355,7 @@
             <label class="chk"><input type="checkbox" id="ls-mu-sync" /> Vũ đạo bám theo nhạc (bắt nhịp)</label>
             <p class="hint">
               • Nhân vật nhảy <b>đồng bộ</b> theo đồng hồ của nhạc (cùng điệu, cùng phách); sàn &amp; đèn nhấp sáng theo từng phách (BPM).<br>
-              • <b>Vũ đạo:</b> dùng đủ <b>7 điệu nhảy</b> trong <code>studio_poses</code> của au3d.live (lần lượt, mỗi điệu 2 vòng, chuyển mượt 0.18s); tốc độ clip = <b>BPM/120</b> giống Phòng Biên đạo của web — nhập đúng BPM bài nhạc (bài mặc định ~140) để nhảy trúng phách.<br>
+              • <b>Vũ đạo:</b> dùng đủ <b>7 điệu nhảy</b> trong <code>studio_poses</code> của au3d.live (mỗi điệu 1 vòng, chuyển mượt 0.16s, đổi thứ tự mỗi vòng để không lặp); tốc độ clip = <b>BPM/120 × 1.3</b> (nhanh hơn 30%, tổng 1.517× ở 140 BPM); đồng hồ vũ đạo mượt bám nhạc (PLL) — nhập đúng BPM bài nhạc (bài mặc định ~140) để nhảy trúng phách.<br>
               • <b>Bài mặc định:</b> <i>Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix)</i> (đã chuẩn hoá âm lượng, 47:44).<br>
               • <b>YouTube:</b> cần video cho phép nhúng; video lỗi / chặn nhúng sẽ <b>tự bỏ qua sang bài kế tiếp</b> trong danh sách; nếu tất cả đều lỗi thì tự chuyển sang beat nội bộ để nhân vật vẫn có nhạc mà nhảy.<br>
               • Trình duyệt thường chặn tự phát: trên màn hình hiện nút <b>“🎵 Bấm để bật nhạc”</b> (OBS Browser tự phát được, không cần bấm).<br>
@@ -398,6 +399,33 @@
         </div>
       </div>
 
+      <div class="card" style="margin-top:14px" id="guide-card">
+        <h3>🧪 Thử chức năng theo Hướng dẫn <small>lệnh · điểm · quà · party · ảnh/video</small></h3>
+        <div class="grid cols-3">
+          <label class="f">Tên khách<input id="gt-nick" value="Khách Test" /></label>
+          <label class="f">TikTok ID (uniqueId)<input id="gt-uid" value="khachtest" /></label>
+          <label class="f">Điểm hiện có (tự cộng tim khi thiếu)<input id="gt-points" value="0" readonly /></label>
+        </div>
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button class="btn sm no-grow" data-gt="join">👋 Lên sàn</button>
+          <button class="btn sm no-grow" data-gt="like150">❤️ Thả tim ×150 (+1đ)</button>
+          <button class="btn sm no-grow" data-gt="share">🔗 Chia sẻ LIVE (+1đ)</button>
+          <button class="btn sm no-grow" data-gt="fullpts">💯 Cộng đủ 300 điểm (giả lập tim)</button>
+          <button class="btn sm no-grow" id="gt-party-end">🎉 Kết thúc Party</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input class="inp" id="gt-text" value="bt hoian" placeholder="Nhập lệnh: bt hoian · vc cakoi · pt tet · led Chúc mừng · zoom · finish · nhay doi · trio · dj · anh don · video …" />
+          <button class="btn primary no-grow" id="gt-send">Gửi lệnh</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <select class="inp" id="gt-gift">
+            <option>Hoa hồng</option><option>TikTok</option><option>GG</option><option>Đỉnh</option><option>Que phát sáng</option><option>Yêu bạn</option><option>Tán thành</option><option>Kem ốc quế</option><option>Bánh sinh nhật</option><option>Bắn tim</option><option>OK</option><option>Quả đào</option><option>Cỏ bốn lá</option><option>Rosa</option><option>Cà phê phin</option><option>Chú heo may mắn</option><option>Hoan hô!</option><option>Nước hoa</option><option>Nụ hôn nhỏ</option><option>Bánh vòng</option><option>Thả tim</option>
+          </select>
+          <button class="btn primary no-grow" id="gt-gift-send">🎁 Tặng quà</button>
+        </div>
+        <p class="hint" style="margin-top:8px">Các nút trên gửi sự kiện giả lập giống TikTok LIVE (bình luận / quà / tim / chia sẻ) → màn hình LIVE nhận qua WebSocket. Hướng dẫn đầy đủ: <a href="/huong-dan" target="_blank">/huong-dan</a> · <a href="/bang-ten-vong-chan" target="_blank">72 bảng tên / vòng chân</a> · <a href="/san-party" target="_blank">31 sân Party</a>.</p>
+      </div>
+
       <div class="grid cols-2" style="margin-top:14px">
         <div class="card">
           <h3>🕺 Trên sân <small id="chars-count"></small></h3>
@@ -423,6 +451,22 @@
           <thead><tr><th>Mã</th><th>Tên bộ đồ</th><th>Loại</th><th>TikTok ID</th><th>Lượt xem</th><th>Tạo lúc</th><th></th></tr></thead>
           <tbody id="codes-tbody"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody>
         </table></div>
+      </div>
+    </section>
+
+    <!-- ẢNH & VIDEO -->
+    <section class="view" id="view-media">
+      <div class="card">
+        <h3>📸 Ảnh chụp &amp; 🎬 Video từ màn hình LIVE</h3>
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn primary no-grow" data-media-tab="photos" id="media-tab-photos">📸 Ảnh chụp</button>
+          <button class="btn ghost no-grow" data-media-tab="videos" id="media-tab-videos">🎬 Video</button>
+          <button class="btn ghost no-grow" id="media-reload">↻ Tải lại</button>
+          <a class="btn ghost no-grow" href="/gallery" target="_blank">Mở trang thư viện ↗</a>
+          <span class="hint" id="media-count"></span>
+        </div>
+        <div id="media-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px"></div>
+        <div id="media-empty" class="empty hidden" style="margin-top:8px">Chưa có ảnh / video nào. Dùng lệnh <b>anh don</b>, <b>anh doi</b>, <b>anh phong</b>, <b>video</b>, <b>video doi</b> hoặc quà <b>OK</b> / <b>Quả đào</b> / <b>Nước hoa</b>… trên màn hình LIVE.</div>
       </div>
     </section>
 
@@ -608,13 +652,14 @@
   });
 
   // ── điều hướng ──
-  const TITLES = { overview: ['Tổng quan', 'Trạng thái hệ thống'], tiktok: ['TikTok LIVE', 'Kết nối kênh & nhật ký sự kiện'], stage: ['Màn hình LIVE', 'Xem trước & cài đặt màn hình phát live 9:16'], chars: ['Nhân vật & Sân khấu', 'Quản lý người đang có mặt trên sàn'], codes: ['Mã đồ', 'Danh sách mã đồ đã tạo trên server của bạn'], site: ['Cài đặt Website', 'Thương hiệu, banner LIVE, bảo trì, các tab'], deploy: ['Cập nhật code', 'Upload code, đồng bộ dữ liệu, đổi mật khẩu'] };
+  const TITLES = { overview: ['Tổng quan', 'Trạng thái hệ thống'], tiktok: ['TikTok LIVE', 'Kết nối kênh & nhật ký sự kiện'], stage: ['Màn hình LIVE', 'Xem trước & cài đặt màn hình phát live 9:16'], chars: ['Nhân vật & Sân khấu', 'Quản lý người đang có mặt trên sàn'], codes: ['Mã đồ', 'Danh sách mã đồ đã tạo trên server của bạn'], media: ['Ảnh chụp & Video', 'Ảnh 2K / video 20 giây do màn hình LIVE chụp & quay'], site: ['Cài đặt Website', 'Thương hiệu, banner LIVE, bảo trì, các tab'], deploy: ['Cập nhật code', 'Upload code, đồng bộ dữ liệu, đổi mật khẩu'] };
   function setView(v) {
     activeView = v;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === v));
     document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
     $('view-title').textContent = TITLES[v][0]; $('view-sub').textContent = TITLES[v][1];
     if (v === 'codes') loadCodes();
+    if (v === 'media') loadMedia(mediaKind);
     if (v === 'site') refreshSite();
     if (v === 'stage') { $('stage-preview').src = '/stage?t=' + Date.now(); }
   }
@@ -647,7 +692,7 @@
   }
   function feedHtml(list) {
     if (!list || !list.length) return '<li class="empty">Chưa có sự kiện</li>';
-    const icons = { chat: '💬', gift: '🎁', join: '👋', member: '👋', follow: '➕', share: '🔗', like: '❤️', live: '🔴', system: '⚙️', levelup: '⭐', queue: '⏳' };
+    const icons = { chat: '💬', gift: '🎁', join: '👋', member: '👋', follow: '➕', share: '🔗', like: '❤️', live: '🔴', system: '⚙️', levelup: '⭐', queue: '⏳', points: '❤️', led: '📺' };
     return list.map(e => {
       const name = e.nickname ? `<span class="n">${esc(e.nickname)}</span>` : '';
       const text = e.type === 'chat' ? esc(e.text) : e.type === 'gift' ? esc(e.text) : esc(e.text || '');
@@ -664,6 +709,7 @@
     $('ov-conn-sub').textContent = live.connected ? '@' + live.username : live.waiting ? 'Chờ @' + live.username + ' lên sóng' : live.error || 'Chưa kết nối';
     $('ov-viewers').textContent = live.viewerCount || 0;
     $('ov-chars').textContent = live.characters?.length || 0;
+    { const gu = ($('gt-uid')?.value || '').trim().replace(/^@+/, '').toLowerCase(); const gc = gu ? (live.characters || []).find(c => String(c.uniqueId || '').toLowerCase() === gu) : null; if ($('gt-points')) $('gt-points').value = gc ? (gc.points || 0) : 0; }
     $('ov-queue').textContent = 'Hàng chờ: ' + (live.queue?.length || 0);
     const st = live.stats || {};
     $('ov-diamonds').textContent = st.diamonds || 0;
@@ -796,7 +842,7 @@
       const ini = esc((c.nickname || '?').slice(0, 2).toUpperCase());
       const av = c.avatar ? `<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer" />` : ini;
       const gender = c.gender === 'male' ? '<span class="tag m">Nam</span>' : '<span class="tag f">Nữ</span>';
-      return `<div class="char"><div class="av">${av}</div><div class="grow"><div class="nm">${esc(c.nickname)} ${gender}${c.code ? `<span class="tag">#${esc(c.code)}</span>` : ''}${c.pinned ? '<span class="tag">ghim</span>' : ''}</div><div class="meta">@${esc(c.uniqueId)} · LV ${Math.floor((c.xp || 0) / 100) + 1} · ${c.xp || 0} XP · ${c.diamonds || 0} xu${c.outfitName ? ' · ' + esc(c.outfitName) : ''}</div></div><button class="btn sm danger" data-kick="${esc(c.id)}">Mời rời</button></div>`;
+      return `<div class="char"><div class="av">${av}</div><div class="grow"><div class="nm">${esc(c.nickname)} ${gender}${c.code ? `<span class="tag">#${esc(c.code)}</span>` : ''}${c.pinned ? '<span class="tag">ghim</span>' : ''}${c.nametag ? `<span class="tag">🏷️ ${esc(c.nametag)}</span>` : ''}${c.ring ? `<span class="tag">💫 ${esc(c.ring)}</span>` : ''}</div><div class="meta">@${esc(c.uniqueId)} · LV ${Math.floor((c.xp || 0) / 100) + 1} · ${c.xp || 0} XP · ⭐ ${c.points || 0} điểm · ${c.diamonds || 0} xu${c.partner ? ' · 💞 ' + esc(c.partner) : ''}${c.outfitName ? ' · ' + esc(c.outfitName) : ''}</div></div><button class="btn sm danger" data-kick="${esc(c.id)}">Mời rời</button></div>`;
     }).join('') : '<div class="empty">Chưa có nhân vật nào trên sân</div>';
     $('queue-list').innerHTML = queue.length ? queue.map(q => `<div class="char"><div class="av">${esc((q.nickname || '?').slice(0, 2).toUpperCase())}</div><div class="grow"><div class="nm">${esc(q.nickname)} <span class="meta">@${esc(q.uniqueId)}</span></div><div class="meta">${q.gender === 'male' ? 'Nam' : 'Nữ'}${q.code ? ' · #' + esc(q.code) : ''}</div></div><button class="btn sm" data-promote="${esc(q.id)}">Lên sân</button></div>`).join('') : '<div class="empty">Hàng chờ trống</div>';
   }
@@ -970,6 +1016,66 @@
   });
   $('sim-effect-btn').addEventListener('click', async () => {
     try { await api('/api/admin/live/effect', { method: 'POST', body: { title: 'CHÚC MỪNG', subtitle: 'Party bùng nổ trên sàn diễn!' } }); toast('Đã gửi hiệu ứng.'); } catch (err) { toast(err.message, true); }
+  });
+
+  // ── 🧪 Thử chức năng theo Hướng dẫn (lệnh / điểm / quà / party / ảnh-video) ──
+  function gtUser() { return { nickname: ($('gt-nick')?.value || 'Khách Test').trim() || 'Khách Test', uniqueId: (($('gt-uid')?.value || 'khachtest').trim() || 'khachtest').replace(/^@+/, '') }; }
+  async function gtSim(payload) {
+    try { const r = await api('/api/admin/live/simulate', { method: 'POST', body: payload }); if (r.live) { live = r.live; renderLive(); } return r; }
+    catch (err) { toast(err.message, true); return null; }
+  }
+  $('gt-send').addEventListener('click', async () => {
+    const u = gtUser(); const text = $('gt-text').value.trim();
+    if (!text) return toast('Nhập lệnh cần thử trước đã.', true);
+    await gtSim({ type: 'chat', nickname: u.nickname, uniqueId: u.uniqueId, text });
+  });
+  $('gt-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('gt-send').click(); });
+  document.querySelectorAll('[data-gt]').forEach(b => b.addEventListener('click', async () => {
+    const u = gtUser(); const k = b.dataset.gt;
+    if (k === 'join') await gtSim({ type: 'chat', nickname: u.nickname, uniqueId: u.uniqueId, text: 'random' });
+    else if (k === 'like150') await gtSim({ type: 'like', nickname: u.nickname, uniqueId: u.uniqueId, count: 150 });
+    else if (k === 'share') await gtSim({ type: 'share', nickname: u.nickname, uniqueId: u.uniqueId });
+    else if (k === 'fullpts') await gtSim({ type: 'like', nickname: u.nickname, uniqueId: u.uniqueId, count: 45000 });
+  }));
+  $('gt-gift-send').addEventListener('click', async () => {
+    const u = gtUser(); const giftName = $('gt-gift').value;
+    await gtSim({ type: 'gift', nickname: u.nickname, uniqueId: u.uniqueId, giftName, count: 1 });
+  });
+  $('gt-party-end').addEventListener('click', async () => {
+    try { const r = await api('/api/admin/live/party/end', { method: 'POST', body: {} }); if (r.live) { live = r.live; renderLive(); } toast('Đã kết thúc Party.'); } catch (err) { toast(err.message, true); }
+  });
+
+  // ── 📸 Ảnh & Video (kho media) ──
+  let mediaKind = 'photos';
+  const fmtShortBytes = (n) => !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  async function loadMedia(kind) {
+    mediaKind = kind === 'videos' ? 'videos' : 'photos';
+    $('media-tab-photos').classList.toggle('primary', mediaKind === 'photos');
+    $('media-tab-videos').classList.toggle('primary', mediaKind === 'videos');
+    $('media-tab-photos').classList.toggle('ghost', mediaKind !== 'photos');
+    $('media-tab-videos').classList.toggle('ghost', mediaKind !== 'videos');
+    try {
+      const d = await fetch('/api/live/gallery?kind=' + mediaKind + '&limit=96', { cache: 'no-store' }).then(r => r.json());
+      const items = d.items || [];
+      $('media-count').textContent = items.length + ' mục';
+      $('media-empty').classList.toggle('hidden', items.length > 0);
+      $('media-grid').innerHTML = items.map(x => {
+        const mode = x.mode === 'room' ? 'Cả phòng' : x.mode === 'duo' ? 'Đôi' : 'Đơn';
+        const sub = `${mode}${mediaKind === 'videos' ? ' · ' + ((x.durationMs || 0) / 1000).toFixed(0) + 's' : ''}${x.bytes ? ' · ' + fmtShortBytes(x.bytes) : ''} · ${fmtTime(x.at)}`;
+        const thumb = mediaKind === 'photos'
+          ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" style="display:block;aspect-ratio:9/16;background:#07040e;border-radius:10px;overflow:hidden"><img src="${esc(x.url)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block" /></a>`
+          : `<div style="aspect-ratio:9/16;background:#07040e;border-radius:10px;overflow:hidden"><video src="${esc(x.url)}" controls preload="metadata" playsinline style="width:100%;height:100%;object-fit:cover;display:block"></video></div>`;
+        return `<div style="border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(255,255,255,.03)">${thumb}<div style="font-size:12px;font-weight:700;margin-top:6px">@${esc(x.uniqueId || 'khach')} · ${esc(x.nickname || '')}</div><div class="hint" style="margin:2px 0 6px">${esc(sub)}</div><div class="row" style="gap:6px"><a class="btn sm ghost no-grow" style="flex:1;text-align:center" href="${esc(x.url)}" download target="_blank" rel="noopener">Tải về</a><button class="btn sm danger no-grow" data-media-del="${esc(x.id)}" data-media-kind="${esc(mediaKind)}" style="flex:1">Xoá</button></div></div>`;
+      }).join('');
+    } catch (err) { $('media-count').textContent = 'Lỗi tải kho'; }
+  }
+  $('media-tab-photos').addEventListener('click', () => loadMedia('photos'));
+  $('media-tab-videos').addEventListener('click', () => loadMedia('videos'));
+  $('media-reload').addEventListener('click', () => loadMedia(mediaKind));
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-media-del]'); if (!b) return;
+    if (!confirm('Xoá mục này khỏi kho?')) return;
+    try { await api('/api/admin/media/remove', { method: 'POST', body: { id: b.dataset.mediaDel, kind: b.dataset.mediaKind } }); toast('Đã xoá.'); loadMedia(mediaKind); } catch (err) { toast(err.message, true); }
   });
 
   // ── mã đồ ──

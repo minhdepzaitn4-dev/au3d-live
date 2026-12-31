@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ảnh chụp &amp; Video · AU3D.LIVE</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<style>
+  :root { --a1: #ff4fa3; --a2: #7b5cff; --a3: #49e5ff; --line: rgba(255,255,255,.14); --bg: #0b0618; --card: #140d28; --muted: #9aa0b5; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: radial-gradient(ellipse at top, #241044 0%, var(--bg) 55%); color: #fff; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--line); background: rgba(10,6,22,.72); position: sticky; top: 0; backdrop-filter: blur(10px); z-index: 5; }
+  .logo { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--a1), var(--a2) 55%, var(--a3)); display: grid; place-items: center; font-weight: 900; color: #150a22; }
+  header h1 { font-size: 18px; font-weight: 900; letter-spacing: .4px; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  header .sp { flex: 1; }
+  header a { color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 9px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 18px 60px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .tabs button { border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--muted); font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  .tabs button.on { background: linear-gradient(120deg, var(--a1), var(--a2)); color: #fff; border-color: transparent; }
+  .tabs .cnt { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+  .card { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+  .card .thumb { aspect-ratio: 9 / 16; background: #07040e center/cover no-repeat; display: grid; place-items: center; }
+  .card .thumb img, .card .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .meta { padding: 10px 12px 12px; font-size: 12px; }
+  .card .nm { font-weight: 800; font-size: 13px; margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .sub { color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+  .card .row { display: flex; gap: 6px; }
+  .card a.btn, .card button { flex: 1; text-align: center; text-decoration: none; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: #fff; font-size: 12px; font-weight: 700; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+  .card button.del { color: #ff8a9a; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 60px 10px; border: 1px dashed var(--line); border-radius: 16px; }
+  .hint { color: var(--muted); font-size: 12px; margin-bottom: 14px; line-height: 1.5; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AU</div>
+  <div><h1>📸 Ảnh chụp &amp; 🎬 Video</h1><div class="sub">Kho ảnh 2K / video 20 giây từ màn hình LIVE AU3D</div></div>
+  <div class="sp"></div>
+  <a href="/">Trang chủ</a>
+  <a href="/stage">Màn LIVE</a>
+  <a href="/admin">Admin</a>
+</header>
+<main>
+  <p class="hint">Ảnh và video được <b>màn hình LIVE</b> chụp / quay khi có lệnh <code>anh don</code>, <code>anh doi</code>, <code>anh phong</code>, <code>video</code>, <code>video doi</code> hoặc quà <b>OK</b>, <b>Quả đào</b>, <b>Chú heo may mắn</b>, <b>Nước hoa</b>, <b>Nụ hôn nhỏ</b>. Bấm vào ảnh/video để mở bản đầy đủ.</p>
+  <div class="tabs">
+    <button id="tab-photos" class="on" data-kind="photos">📸 Ảnh chụp</button>
+    <button id="tab-videos" data-kind="videos">🎬 Video</button>
+    <button id="refresh" title="Tải lại">↻ Tải lại</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty hidden">Chưa có ảnh / video nào. Hãy dùng lệnh hoặc tặng quà trong LIVE để chụp ảnh / quay video!</div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let kind = 'photos';
+  const fmtT = (ms) => ms ? new Date(ms).toLocaleString('vi-VN') : '—';
+  const fmtB = (n) => !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  async function load() {
+    $('grid').innerHTML = '';
+    let items = [];
+    try {
+      const d = await (await fetch('/api/live/gallery?kind=' + kind + '&limit=96', { cache: 'no-store' })).json();
+      items = d.items || [];
+    } catch { /* ignore */ }
+    $('cnt').textContent = items.length + ' mục';
+    $('empty').classList.toggle('hidden', items.length > 0);
+    $('grid').innerHTML = items.map(x => {
+      const mode = x.mode === 'room' ? 'Cả phòng' : x.mode === 'duo' ? 'Đôi' : 'Đơn';
+      const sub = `${mode}${x.mode === 'video' || x.list === 'videos' ? ' · ' + ((x.durationMs || 0) / 1000).toFixed(0) + 's' : ''}${x.bytes ? ' · ' + fmtB(x.bytes) : ''} · ${fmtT(x.at)}`;
+      const thumb = kind === 'photos'
+        ? `<a class="thumb" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.url)}" alt="${esc(x.nickname)}" loading="lazy" /></a>`
+        : `<div class="thumb"><video src="${esc(x.url)}" controls preload="metadata" playsinline></video></div>`;
+      const dl = `<a class="btn" href="${esc(x.url)}" download target="_blank" rel="noopener">Tải về</a>`;
+      return `<div class="card">${thumb}<div class="meta"><div class="nm">@${esc(x.uniqueId || x.nickname || 'khach')} · ${esc(x.nickname || '')}</div><div class="sub">${esc(sub)}</div><div class="row">${dl}<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">Mở</a></div></div></div>`;
+    }).join('');
+  }
+  for (const b of document.querySelectorAll('.tabs button[data-kind]')) {
+    b.addEventListener('click', () => {
+      kind = b.dataset.kind;
+      for (const x of document.querySelectorAll('.tabs button[data-kind]')) x.classList.toggle('on', x === b);
+      load();
+    });
+  }
+  $('refresh').addEventListener('click', load);
+  setInterval(load, 15000);
+  load();
+})();
+</script>
+</body>
+</html>

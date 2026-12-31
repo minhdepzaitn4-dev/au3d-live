@@ -6,5 +6,6 @@ data/mirror-*.log
 data/deploy-info.json
 data/deploy-secrets.json
 data/music/
+data/media/
 *.log
 .env

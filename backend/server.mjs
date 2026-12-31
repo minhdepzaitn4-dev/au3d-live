@@ -37,6 +37,7 @@ const ADMIN_DIR = path.join(HERE, 'admin');
 const STAGE_DIR = path.join(HERE, 'stage');
 const MUSIC_UP_DIR = path.join(DATA_DIR, 'music');   // nhạc admin tải lên từ máy (ổ tạm trên Render Free)
 const MUSIC_LIB_DIR = path.join(PUBLIC_DIR, 'music'); // nhạc có sẵn trong repo
+const LIVE_MEDIA_DIR = path.join(DATA_DIR, 'media'); // ảnh chụp / video do màn hình LIVE chụp & quay (ổ tạm trên Render Free)
 const SCRIPTS_DIR = path.join(ROOT, 'scripts');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
@@ -708,6 +709,25 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true, items: filtered.slice(offset, offset + limit), total: filtered.length });
   }
 
+  // ── 72 mẫu bảng tên / vòng chân (Hướng dẫn: bt <mã>, vc <mã>) ──
+  if (p === '/api/live/themes' && m === 'GET') {
+    const themes = readJson(path.join(DATA_DIR, 'fx-themes.json'), {})?.themes || [];
+    return sendJson(res, 200, { ok: true, count: themes.length, themes, ringOff: { id: 'tat', name: 'Không vòng' } });
+  }
+
+  // ── kho Ảnh chụp / Video công khai (lưu từ màn hình LIVE) ──
+  if (p === '/api/live/gallery' && m === 'GET') {
+    const kind = q.get('kind') === 'videos' ? 'videos' : 'photos';
+    const list = (db.media?.[kind] || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+    const lim = Math.min(96, Math.max(1, Number(q.get('limit')) || 48));
+    return sendJson(res, 200, { ok: true, kind, total: list.length, items: list.slice(0, lim) });
+  }
+
+  // ── màn hình LIVE gửi ảnh chụp (2K) / video quay (webm/mp4) lên kho ──
+  if (p === '/api/live/media' && m === 'POST') {
+    return handleLiveMediaUpload(req, res, url);
+  }
+
   // ── trạng thái live công khai ──
   if (p === '/api/live/state' && m === 'GET') {
     return sendJson(res, 200, { ok: true, state: live.publicState(), handle: db.site.tiktok_handle || 'au3dlive' });
@@ -715,6 +735,43 @@ async function handleApi(req, res, url) {
 
   // ── còn lại: thử chuyển tiếp sang origin (GET), không có thì 404 ──
   return proxyOriginApi(req, res, url);
+}
+
+async function handleLiveMediaUpload(req, res, url) {
+  try {
+    const q = url.searchParams;
+    const kind = q.get('kind') === 'videos' ? 'videos' : 'photos';
+    const limit = kind === 'videos' ? 80 * 1024 * 1024 : 15 * 1024 * 1024;
+    const buf = await readBody(req, limit);
+    if (!buf.length) return sendJson(res, 400, { detail: 'Tệp rỗng' });
+    const ctype = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    let ext = 'bin';
+    if (kind === 'photos') {
+      if (ctype.includes('png') || (buf[0] === 0x89 && buf[1] === 0x50)) ext = 'png';
+      else if (ctype.includes('jpeg') || ctype.includes('jpg') || (buf[0] === 0xff && buf[1] === 0xd8)) ext = 'jpg';
+      else if (ctype.includes('webp') || buf.subarray(0, 4).toString('latin1') === 'RIFF') ext = 'webp';
+      else return sendJson(res, 400, { detail: 'Ảnh phải là PNG / JPG / WebP' });
+    } else {
+      if (ctype.includes('mp4') || (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70)) ext = 'mp4';
+      else ext = 'webm';
+    }
+    const mode = String(q.get('mode') || 'single').slice(0, 20);
+    const nickname = String(q.get('nickname') || 'Khách').slice(0, 60);
+    const uniqueId = String(q.get('uniqueId') || 'khach').replace(/^@+/, '').slice(0, 60);
+    const durationMs = Math.max(0, Number(q.get('durationMs')) || 0);
+    const id = kind + '_' + Date.now().toString(36) + '_' + crypto.randomBytes(3).toString('hex');
+    const dir = path.join(LIVE_MEDIA_DIR, kind);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = `${id}.${ext}`;
+    fs.writeFileSync(path.join(dir, file), buf);
+    const rec = { id, kind: kind === 'videos' ? 'video' : 'photo', list: kind, handle: uniqueId.toLowerCase(), uniqueId, nickname, mode, url: `/media/live/${kind}/${file}`, bytes: buf.length, mime: ctype || (ext === 'png' ? 'image/png' : ext === 'jpg' ? 'image/jpeg' : ext === 'webm' ? 'video/webm' : 'video/mp4'), durationMs, at: Date.now(), source: 'live' };
+    if (!db.media) db.media = {};
+    if (!Array.isArray(db.media[kind])) db.media[kind] = [];
+    db.media[kind].unshift(rec);
+    if (db.media[kind].length > 300) db.media[kind].length = 300;
+    saveDb.schedule();
+    return sendJson(res, 200, { ok: true, item: rec });
+  } catch (e) { return sendJson(res, e.status || 500, { detail: e.message || 'Lỗi lưu ảnh/video' }); }
 }
 
 function sniffType(buf) {
@@ -976,6 +1033,25 @@ async function handleAdminApi(req, res, url) {
     const eff = live.triggerEffect({ kind: body.kind || 'custom', title: body.title, subtitle: body.subtitle });
     return sendJson(res, 200, { ok: true, effect: eff });
   }
+  if (p === '/api/admin/live/party/end' && m === 'POST') {
+    live.endParty();
+    return sendJson(res, 200, { ok: true, live: live.publicState(true) });
+  }
+  if (p === '/api/admin/media/remove' && m === 'POST') {
+    const body = await readJsonBody(req);
+    const kind = body.kind === 'videos' ? 'videos' : 'photos';
+    const list = db.media?.[kind] || [];
+    const i = list.findIndex(x => x.id === body.id);
+    if (i < 0) return sendJson(res, 404, { detail: 'Không tìm thấy ảnh/video.' });
+    const [removed] = list.splice(i, 1);
+    try {
+      const rel = String(removed.url || '').replace(/^\/media\/live\//, '');
+      const f = path.resolve(LIVE_MEDIA_DIR, rel);
+      if (f.startsWith(LIVE_MEDIA_DIR + path.sep)) fs.unlinkSync(f);
+    } catch { /* ignore */ }
+    saveDb.schedule();
+    return sendJson(res, 200, { ok: true });
+  }
 
   // cài đặt website
   if (p === '/api/admin/site' && m === 'GET') return sendJson(res, 200, { ok: true, site: db.site, meta: buildPortalMeta() });
@@ -1073,6 +1149,16 @@ const server = http.createServer(async (req, res) => {
     if (p === '/stage' || p === '/stage/' || p === '/stage/index.html') {
       if (serveFile(req, res, path.join(STAGE_DIR, 'index.html'), { cache: 'no-cache' })) return;
       return sendText(res, 404, 'Thiếu backend/stage/index.html');
+    }
+
+    // ảnh chụp / video do màn hình LIVE tạo (data/media/<kind>/<file>)
+    if ((req.method === 'GET' || req.method === 'HEAD') && p.startsWith('/media/live/')) {
+      const rel = p.slice('/media/live/'.length);
+      const parts = rel.split('/');
+      if (parts.length === 2 && ['photos', 'videos'].includes(parts[0]) && /^[\w.-]+$/.test(parts[1]) && parts[1].indexOf('..') < 0 && path.basename(parts[1]) === parts[1]) {
+        if (serveFile(req, res, path.join(LIVE_MEDIA_DIR, parts[0], parts[1]), { cache: 'public, max-age=86400' })) return;
+      }
+      return sendText(res, 404, 'Not Found');
     }
 
     // file tĩnh trong public/
