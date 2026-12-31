@@ -91,7 +91,7 @@ async function main() {
   const colors = {};
   try {
     const fx = fs.readFileSync(path.join(PUBLIC, 'static', 'fx_catalog.js'), 'utf8');
-    for (const m of fx.matchAll(/\["([a-z_]+)","([^"]+)","(#[0-9a-fA-F]{6})","(#[0-9a-fA-F]{6})","([a-z_]+)","([a-z]+)","([^"]+)"\]/g)) {
+    for (const m of fx.matchAll(/\["([a-z_]+)","([^"]+)","(#[0-9a-fA-F]{6})","(#[0-9a-fA-F]{6})","([^"]+)","(fall|rise)","([^"]+)"\]/g)) {
       colors[m[1]] = { color: m[3], accent: m[4], symbol: m[5], mode: m[6] };
     }
   } catch { /* ignore */ }

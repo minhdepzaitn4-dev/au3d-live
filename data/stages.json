@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-30T23:49:06.354Z",
+ "updatedAt": "2026-12-31T00:08:41.768Z",
  "count": 31,
  "stages": [
   {
@@ -188,9 +188,9 @@
    "desc": "Đèn lồng soi lối qua mặt cầu gỗ dưới trăng rằm.",
    "cmd": "pt trungthu",
    "img": "/static/stage-trungthu.webp",
-   "color": "#ff4fa3",
-   "accent": "#7c5cff",
-   "symbol": "✦",
+   "color": "#ffab35",
+   "accent": "#fff1aa",
+   "symbol": "star5",
    "mode": "fall"
   },
   {
