@@ -105,10 +105,14 @@ async function main() {
     stages.push({ id, kind: 'party', name: m[2], desc: m[3], cmd: 'pt ' + m[4], img: `/static/stage-${id}.webp`, color: c.color || '#ff4fa3', accent: c.accent || '#7c5cff', symbol: c.symbol || '✦', mode: c.mode || 'fall' });
   }
   fs.mkdirSync(DATA, { recursive: true });
-  const out = { updatedAt: new Date().toISOString(), count: stages.length - 1, stages };
+  // giữ lại các sàn của au06.online (do scripts/mirror-au06.mjs thêm vào) nếu đã có
+  let extra = [];
+  try { extra = (JSON.parse(fs.readFileSync(path.join(DATA, 'stages.json'), 'utf8')).stages || []).filter(s => s.source === 'au06'); } catch { /* chưa có */ }
+  const all = [...stages, ...extra];
+  const out = { updatedAt: new Date().toISOString(), count: stages.length - 1, stages: all };
   fs.writeFileSync(path.join(DATA, 'stages.json'), JSON.stringify(out, null, 1));
   fs.writeFileSync(path.join(PUBLIC, 'stages.json'), JSON.stringify(out));
-  log(`stages.json: ${stages.length} sàn (mix + ${stages.length - 1} sân Party)`);
+  log(`stages.json: ${all.length} sàn (mix + ${stages.length - 1} sân Party au3d.live + ${extra.length} sàn au06.online)`);
   log(`XONG trong ${Math.round((Date.now() - t0) / 1000)}s`);
 }
 main().catch(e => { console.error(e); process.exit(1); });

@@ -1409,6 +1409,241 @@ export function createStageWorld(def) {
     }
   }
 
+  // ══════════════════════ ĐẠO CỤ RIÊNG CHO SÀN au06.online (clone từ au06.online) ══════════════════════
+  function jellyfish(x, y, z, s = 1, color = '#7cf0ff') {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); addEl(grp);
+    const cap2 = new THREE.Mesh(G_SPH(1, 14, 10), std(color, { e: color, ei: 0.85, r: 0.4, op: 0.86 })); cap2.scale.set(0.34 * s, 0.26 * s, 0.34 * s); grp.add(cap2);
+    const gs = new THREE.Sprite(glowMat(color, 0.55)); gs.scale.set(2.4 * s, 2.4 * s, 1); grp.add(gs);
+    const tents = [];
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, t = new THREE.Mesh(G_CYL(0.012 * s, 0.02 * s, 0.7 * s, 5), std(color, { e: color, ei: 0.6, r: 0.5, op: 0.82 })); t.position.set(Math.cos(a) * 0.16 * s, -0.42 * s, Math.sin(a) * 0.16 * s); grp.add(t); tents.push(t); }
+    const ph = rnd(TAU), sp = rnd(0.35, 0.7), x0 = x, z0 = z;
+    updaters.push((dt, ctx) => {
+      grp.position.y = y + Math.sin(ctx.et * sp + ph) * 0.28; grp.position.x = x0 + Math.sin(ctx.et * 0.35 + ph) * 0.3; grp.position.z = z0 + Math.cos(ctx.et * 0.3 + ph) * 0.15;
+      cap2.scale.y = (0.23 + 0.06 * Math.sin(ctx.et * 2.2 + ph)) * s;
+      for (let i = 0; i < tents.length; i++) tents[i].rotation.z = Math.sin(ctx.et * 2.4 + i + ph) * 0.4;
+    });
+    return grp;
+  }
+  function manta(x, z, s = 1, color = '#3ab8d8', y = 3.0, path = 2.2, speed = 0.35) {
+    const grp = new THREE.Group(); addEl(grp);
+    const mat = std(color, { e: color, ei: 0.5, r: 0.5, flat: true });
+    const body = new THREE.Mesh(G_SPH(1, 12, 8), mat); body.scale.set(0.5 * s, 0.07 * s, 0.4 * s); grp.add(body);
+    const wL = new THREE.Mesh(G_OCT(1), mat); wL.scale.set(0.5 * s, 0.028 * s, 0.36 * s); wL.position.x = -0.46 * s; grp.add(wL);
+    const wR = new THREE.Mesh(G_OCT(1), mat); wR.scale.set(0.5 * s, 0.028 * s, 0.36 * s); wR.position.x = 0.46 * s; grp.add(wR);
+    const tail = new THREE.Mesh(G_CYL(0.012 * s, 0.02 * s, 0.7 * s, 5), mat); tail.position.set(-0.5 * s, 0, 0); tail.rotation.z = 0.4; grp.add(tail);
+    const ph = rnd(TAU), dir = Math.random() < 0.5 ? 1 : -1;
+    updaters.push((dt, ctx) => {
+      const a = ctx.et * speed * dir + ph;
+      grp.position.set(x + Math.cos(a) * path, y + Math.sin(ctx.et * 0.9 + ph) * 0.35, z + Math.sin(a) * path * 0.55);
+      grp.rotation.y = -Math.atan2(Math.cos(a) * path * 0.55, -Math.sin(a) * path);
+      const f = Math.sin(ctx.et * 2.2 + ph) * 0.5; wL.rotation.z = f; wR.rotation.z = -f;
+    });
+    return grp;
+  }
+  function dolphin(o = {}) {
+    const { x = 0, z = -5, rx = 2.6, rz = 1.4, y0 = 0.2, jump = 1.6, speed = 0.5, s = 1, color = '#8fd8ff' } = o;
+    const grp = new THREE.Group(); addEl(grp);
+    const mat = std(color, { e: color, ei: 0.45, r: 0.4 });
+    const body = new THREE.Mesh(G_SPH(1, 14, 10), mat); body.scale.set(0.52 * s, 0.16 * s, 0.17 * s); grp.add(body);
+    const belly = new THREE.Mesh(G_SPH(1, 10, 8), std('#e8f6ff', { e: '#e8f6ff', ei: 0.4, r: 0.5 })); belly.scale.set(0.4 * s, 0.12 * s, 0.15 * s); belly.position.y = -0.05 * s; grp.add(belly);
+    const snout = new THREE.Mesh(G_CONE(0.07 * s, 0.26 * s, 8), mat); snout.rotation.z = -Math.PI / 2; snout.position.x = 0.6 * s; grp.add(snout);
+    const fin = new THREE.Mesh(G_CONE(0.12 * s, 0.26 * s, 6), mat); fin.position.set(0.02, 0.18 * s, 0); fin.rotation.x = 0.2; grp.add(fin);
+    const tail = new THREE.Mesh(G_CONE(0.14 * s, 0.32 * s, 6), mat); tail.rotation.z = Math.PI / 2; tail.position.x = -0.62 * s; tail.scale.z = 0.25; grp.add(tail);
+    const ph = rnd(TAU);
+    updaters.push((dt, ctx) => {
+      const a = ctx.et * speed + ph, cyc = ((ctx.et * 0.3 + ph) % 1 + 1) % 1;
+      const jp = Math.sin(Math.max(0, Math.min(1, (cyc - 0.55) / 0.35)) * Math.PI);
+      grp.position.set(x + Math.cos(a) * rx, y0 + jp * jump, z + Math.sin(a) * rz);
+      grp.rotation.y = -Math.atan2(Math.cos(a) * rz, -Math.sin(a) * rx);
+      grp.rotation.z = jp > 0.02 ? Math.sin(a) * 0.7 : 0;
+    });
+    return grp;
+  }
+  function whale(x, y, z, s = 1, color = '#3a7aa8') {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); addEl(grp);
+    const mat = std(color, { e: color, ei: 0.35, r: 0.6, flat: true });
+    const body = new THREE.Mesh(G_SPH(1, 16, 10), mat); body.scale.set(1.4 * s, 0.6 * s, 0.62 * s); grp.add(body);
+    const belly = new THREE.Mesh(G_SPH(1, 12, 8), std('#bfe6f2', { e: '#bfe6f2', ei: 0.3, r: 0.7 })); belly.scale.set(1.1 * s, 0.34 * s, 0.5 * s); belly.position.y = -0.28 * s; grp.add(belly);
+    const tail = new THREE.Mesh(G_CONE(0.55 * s, 0.9 * s, 8), mat); tail.rotation.z = Math.PI / 2; tail.position.set(-1.65 * s, 0.1 * s, 0); tail.scale.z = 0.25; grp.add(tail);
+    const fin = new THREE.Mesh(G_CONE(0.3 * s, 0.7 * s, 6), mat); fin.position.set(0.2 * s, -0.3 * s, 0.5 * s); fin.rotation.x = 2.4; grp.add(fin);
+    glow('#7cf0ff', 4 * s, 0, 0, 0, 0.25, grp);
+    const ph = rnd(TAU);
+    updaters.push((dt, ctx) => { grp.position.y = y + Math.sin(ctx.et * 0.4 + ph) * 0.5; grp.position.x = x + Math.sin(ctx.et * 0.18 + ph) * 1.4; grp.rotation.y = Math.sin(ctx.et * 0.3 + ph) * 0.25; tail.rotation.y = Math.sin(ctx.et * 1.2 + ph) * 0.4; });
+    return grp;
+  }
+  function turtle(z, s = 1, rx = 2.4, rz = 1.1, speed = 0.3) {
+    const grp = new THREE.Group(); addEl(grp);
+    const shell = new THREE.Mesh(G_SPH(1, 12, 8), std('#2f8a6a', { e: '#3fd8a8', ei: 0.4, r: 0.6, flat: true })); shell.scale.set(0.46 * s, 0.24 * s, 0.38 * s); grp.add(shell);
+    const head = new THREE.Mesh(G_SPH(0.14 * s, 10, 8), std('#7fd8a8', { e: '#3fd8a8', ei: 0.4, r: 0.6 })); head.position.set(0.5 * s, 0.03 * s, 0); grp.add(head);
+    for (const sx of [-0.28, 0.28]) for (const sz of [-0.34, 0.34]) { const fl = new THREE.Mesh(G_SPH(1, 8, 6), std('#7fd8a8', { e: '#3fd8a8', ei: 0.35, r: 0.6 })); fl.scale.set(0.2 * s, 0.05 * s, 0.14 * s); fl.position.set(sx * s, -0.04 * s, sz * s); fl.rotation.y = (sz > 0 ? -1 : 1) * 0.5; grp.add(fl); }
+    glow('#3fd8a8', 2.2 * s, 0, 0, 0, 0.25, grp);
+    const ph = rnd(TAU);
+    updaters.push((dt, ctx) => { const a = ctx.et * speed + ph; grp.position.set(Math.cos(a) * rx, 0.55 + Math.sin(ctx.et * 0.8 + ph) * 0.1, z + Math.sin(a) * rz); grp.rotation.y = -Math.atan2(Math.cos(a) * rz, -Math.sin(a) * rx); });
+    return grp;
+  }
+  function floatingLantern(x, z, s = 1, color = '#ffbc44', accent = '#fff1b8', rx = 2.2, rz = 1.0, speed = 0.12) {
+    const grp = new THREE.Group(); addEl(grp);
+    const base = new THREE.Mesh(G_CYL(0.24 * s, 0.18 * s, 0.08 * s, 12), std('#4fd8b0', { e: '#4fd8b0', ei: 0.4, r: 0.6 })); base.position.y = 0.04 * s; grp.add(base);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, petal = new THREE.Mesh(G_SPH(1, 8, 6), std(i % 2 ? color : accent, { e: color, ei: 0.85, r: 0.5, op: 0.96 })); petal.scale.set(0.075 * s, 0.26 * s, 0.045 * s); petal.position.set(Math.cos(a) * 0.16 * s, 0.19 * s, Math.sin(a) * 0.16 * s); petal.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55); grp.add(petal); }
+    const core = new THREE.Mesh(G_SPH(0.08 * s, 8, 6), std('#fff3b0', { e: '#ffe27a', ei: 1.2, r: 0.4 })); core.position.y = 0.2 * s; grp.add(core);
+    glow(color, 1.8 * s, 0, 0.24 * s, 0, 0.6, grp);
+    const ph = rnd(TAU), sp = speed * rnd(0.7, 1.3);
+    updaters.push((dt, ctx) => { const a = ctx.et * sp + ph; grp.position.set(x + Math.cos(a) * rx, 0.1 + Math.sin(ctx.et * 1.2 + ph) * 0.03, z + Math.sin(a) * rz); grp.rotation.y = a * 0.5; });
+    return grp;
+  }
+  function ferrisWheel(x, y, z, R = 2.2, colors = ['#ff5a7a', '#ffd166', '#5ee0ff', '#6fe39a', '#c9a7ff']) {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); addEl(grp);
+    const metal = std('#c8ccd8', { m: 0.45, r: 0.4 });
+    for (const sx of [-0.9, 0.9]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(G_CYL(0.07, 0.1, y + 0.3, 8), metal); leg.position.set(sx, -(y + 0.3) / 2 + 0.1, sz * 0.4); leg.rotation.x = sz * 0.28; leg.rotation.z = sx * 0.1; grp.add(leg); }
+    const wheel = new THREE.Group(); wheel.position.z = 0.5; grp.add(wheel);
+    const rimM = std('#ffe9a8', { e: '#ffd166', ei: 0.6, m: 0.5, r: 0.3 });
+    wheel.add(new THREE.Mesh(G_TORUS(R, 0.07, 8, 48), rimM));
+    const rim2 = new THREE.Mesh(G_TORUS(R * 0.55, 0.05, 8, 36), std('#ffe9a8', { e: '#ffd166', ei: 0.5, m: 0.5, r: 0.3 })); wheel.add(rim2);
+    for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(G_BOX(R * 2, 0.035, 0.035), metal); sp.rotation.z = i / 8 * TAU; wheel.add(sp); }
+    const cabins = [];
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * TAU, c = colors[i % colors.length];
+      const piv = new THREE.Group(); piv.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); wheel.add(piv);
+      const cab = new THREE.Mesh(G_BOX(0.42, 0.36, 0.36), std(c, { e: c, ei: 0.45, r: 0.5, m: 0.2 })); cab.position.y = -0.28; piv.add(cab);
+      const roof = new THREE.Mesh(G_CONE(0.3, 0.22, 8), std('#ffffff', { e: '#ffffff', ei: 0.3, r: 0.5 })); roof.position.y = -0.04; piv.add(roof);
+      const gl = new THREE.Sprite(glowMat(c, 0.55)); gl.scale.set(0.9, 0.9, 1); gl.position.y = -0.28; piv.add(gl);
+      cabins.push({ piv });
+    }
+    const hub = new THREE.Mesh(G_CYL(0.18, 0.18, 0.5, 12), std('#ffd166', { e: '#ffd166', ei: 0.5, m: 0.5, r: 0.3 })); hub.rotation.x = Math.PI / 2; hub.position.z = 0.25; grp.add(hub);
+    const gs = new THREE.Sprite(glowMat('#ffe9a8', 0.35)); gs.scale.set(R * 3.2, R * 3.2, 1); gs.position.z = 0.6; grp.add(gs);
+    updaters.push((dt, ctx) => { const rot = ctx.et * 0.22; wheel.rotation.z = rot; for (const c of cabins) c.piv.rotation.z = -rot; });
+    return grp;
+  }
+  function carousel(x, z, R = 1.25) {
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); addEl(grp);
+    const base = new THREE.Mesh(G_CYL(R, R + 0.1, 0.22, 20), std('#ffe9c9', { e: '#ffd166', ei: 0.25, r: 0.5 })); base.position.y = 0.11; grp.add(base);
+    const pole = new THREE.Mesh(G_CYL(0.1, 0.12, 2.6, 10), std('#ffd166', { m: 0.6, r: 0.3, e: '#ffd166', ei: 0.4 })); pole.position.y = 1.3; grp.add(pole);
+    const rotor = new THREE.Group(); rotor.position.y = 0.22; grp.add(rotor);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * TAU, px = Math.cos(a) * R * 0.72, pz = Math.sin(a) * R * 0.72;
+      const p = new THREE.Mesh(G_CYL(0.03, 0.03, 2.1, 6), std('#ffe9a8', { m: 0.6, r: 0.3 })); p.position.set(px, 1.15, pz); rotor.add(p);
+      const c = i % 2 ? '#ff8fb3' : '#ffffff';
+      const h = new THREE.Mesh(G_SPH(0.16, 10, 8), std(c, { e: c, ei: 0.45, r: 0.4, flat: true })); h.scale.set(0.8, 1.25, 1.5); h.position.set(px, 0.95 + (i % 2) * 0.25, pz); rotor.add(h);
+    }
+    const canopy = new THREE.Mesh(G_CONE(R * 1.08, 0.95, 14), std('#e02a3a', { e: '#ff5a5a', ei: 0.3, r: 0.55 })); canopy.position.y = 2.7; grp.add(canopy);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, seg = new THREE.Mesh(G_BOX(0.36, 0.03, 0.36), std('#ffffff', { e: '#ffffff', ei: 0.35, r: 0.5 })); seg.position.set(Math.cos(a) * R * 0.42, 2.78, Math.sin(a) * R * 0.42); seg.rotation.y = a; seg.rotation.z = 0.52; grp.add(seg); }
+    const top = new THREE.Mesh(G_SPH(0.16, 10, 8), std('#ffd166', { e: '#ffd166', ei: 0.8, m: 0.6, r: 0.3 })); top.position.y = 3.3; grp.add(top);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; glow(i % 2 ? '#ffd166' : '#ff8fb3', 0.55, Math.cos(a) * R, 2.32, Math.sin(a) * R, 0.85, grp); }
+    updaters.push((dt, ctx) => { rotor.rotation.y = ctx.et * 0.55; });
+    return grp;
+  }
+  function reindeer(x, y, z, s = 1, color = '#8a5a3a', ry = 0) {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; addEl(grp);
+    const mBody = std(color, { r: 0.8 }), mDark = std('#3a2418', { r: 0.8 }), mHorn = std('#e8d8b8', { r: 0.7 });
+    const body = new THREE.Mesh(G_SPH(1, 12, 10), mBody); body.scale.set(0.62 * s, 0.36 * s, 0.32 * s); body.position.y = 0.95 * s; grp.add(body);
+    const head = new THREE.Mesh(G_SPH(0.22 * s, 10, 8), mBody); head.position.set(0.62 * s, 1.32 * s, 0); grp.add(head);
+    const nose = new THREE.Mesh(G_SPH(0.08 * s, 8, 6), std('#ff4a4a', { e: '#ff4a4a', ei: 0.8, r: 0.4 })); nose.position.set(0.82 * s, 1.28 * s, 0); grp.add(nose);
+    const neck = new THREE.Mesh(G_CYL(0.14 * s, 0.2 * s, 0.6 * s, 8), mBody); neck.position.set(0.44 * s, 1.16 * s, 0); neck.rotation.z = -0.55; grp.add(neck);
+    for (const sx of [-0.42, 0.42]) for (const sz of [-0.16, 0.16]) { const leg = new THREE.Mesh(G_CYL(0.05 * s, 0.04 * s, 0.72 * s, 6), mDark); leg.position.set(sx * s, 0.36 * s, sz * s); grp.add(leg); }
+    for (const sz of [-0.1, 0.1]) { const ant = new THREE.Mesh(G_CYL(0.025 * s, 0.035 * s, 0.55 * s, 5), mHorn); ant.position.set(0.56 * s, 1.68 * s, sz * s); ant.rotation.z = 0.3; ant.rotation.x = sz * 2; grp.add(ant); const br = new THREE.Mesh(G_CYL(0.018 * s, 0.025 * s, 0.3 * s, 5), mHorn); br.position.set(0.68 * s, 1.82 * s, sz * s); br.rotation.z = 1.0; br.rotation.x = sz * 2; grp.add(br); }
+    const tail = new THREE.Mesh(G_SPH(0.12 * s, 8, 6), std('#fff3e0', { r: 0.8 })); tail.position.set(-0.62 * s, 1.02 * s, 0); grp.add(tail);
+    return grp;
+  }
+  function santaSleigh() {
+    const grp = new THREE.Group(); addEl(grp);
+    const red = std('#d92b2b', { e: '#ff4a4a', ei: 0.45, r: 0.5 }), white = std('#ffffff', { e: '#ffffff', ei: 0.35, r: 0.6 }), gold = std('#ffd166', { e: '#ffd166', ei: 0.6, m: 0.6, r: 0.3 });
+    const sled = new THREE.Mesh(G_SPH(1, 12, 8), red); sled.scale.set(0.62, 0.26, 0.32); grp.add(sled);
+    const runner = new THREE.Mesh(G_TORUS(0.34, 0.035, 6, 18, Math.PI), gold); runner.position.set(0.1, -0.26, 0); runner.rotation.z = Math.PI; grp.add(runner);
+    const santa = new THREE.Group(); santa.position.set(-0.1, 0.28, 0); grp.add(santa);
+    const torso = new THREE.Mesh(G_SPH(0.26, 10, 8), red); torso.scale.set(0.9, 1.05, 0.9); santa.add(torso);
+    const belt = new THREE.Mesh(G_CYL(0.235, 0.235, 0.08, 12), std('#1a1418', { r: 0.5 })); belt.position.y = -0.04; santa.add(belt);
+    const head = new THREE.Mesh(G_SPH(0.15, 10, 8), std('#ffd9b8', { r: 0.6 })); head.position.y = 0.36; santa.add(head);
+    const beard = new THREE.Mesh(G_SPH(0.16, 10, 8), white); beard.scale.set(0.95, 1.15, 0.8); beard.position.set(0.07, 0.26, 0.02); santa.add(beard);
+    const hat = new THREE.Mesh(G_CONE(0.15, 0.34, 10), red); hat.position.set(0, 0.6, 0); hat.rotation.z = -0.25; santa.add(hat);
+    const brim = new THREE.Mesh(G_TORUS(0.14, 0.04, 6, 14), white); brim.rotation.x = Math.PI / 2; brim.position.y = 0.48; santa.add(brim);
+    const pom = new THREE.Mesh(G_SPH(0.05, 8, 6), white); pom.position.set(-0.1, 0.74, 0); santa.add(pom);
+    for (let i = 0; i < 2; i++) { const rd = reindeer(0, 0, 0, 0.55, '#8a5a3a', 0); try { rd.parent?.remove(rd); grp.add(rd); } catch { /* ignore */ } rd.position.set(0.98 + i * 0.85, -0.2, i ? 0.3 : -0.3); }
+    const rope = new THREE.Mesh(G_CYL(0.012, 0.012, 1.2, 4), gold); rope.rotation.z = Math.PI / 2; rope.position.set(0.7, 0.05, 0); grp.add(rope);
+    const gl = new THREE.Sprite(glowMat('#ffd166', 0.45)); gl.scale.set(3, 3, 1); gl.position.y = 0.3; grp.add(gl);
+    updaters.push((dt, ctx) => {
+      const a = ctx.et * 0.22 + 0.6;
+      grp.position.set(Math.cos(a) * 4.0, 5.25 + Math.sin(ctx.et * 1.1) * 0.22, -7.2 + Math.sin(a) * 2.0);
+      grp.rotation.y = -Math.atan2(Math.cos(a) * 2.0, -Math.sin(a) * 4.0);
+      grp.rotation.z = Math.sin(ctx.et * 1.3) * 0.08;
+      santa.position.y = 0.28 + Math.sin(ctx.et * 3) * 0.03;
+    });
+    return grp;
+  }
+  function westTrain() {
+    const grp = new THREE.Group(); addEl(grp);
+    const dark = std('#2a1a14', { r: 0.7, m: 0.3, e: '#ff7a2a', ei: 0.08 }), red = std('#8a2a1a', { r: 0.6, m: 0.2, e: '#ff5a2a', ei: 0.2 }), wheelM = std('#1a1418', { r: 0.5, m: 0.4 });
+    const eng = new THREE.Group(); grp.add(eng);
+    const boiler = new THREE.Mesh(G_CYL(0.34, 0.34, 1.1, 14), red); boiler.rotation.z = Math.PI / 2; boiler.position.set(0.25, 0.62, 0); eng.add(boiler);
+    const cab = new THREE.Mesh(G_BOX(0.5, 0.6, 0.62), dark); cab.position.set(-0.42, 0.72, 0); eng.add(cab);
+    const roof = new THREE.Mesh(G_BOX(0.62, 0.08, 0.72), red); roof.position.set(-0.42, 1.06, 0); eng.add(roof);
+    const chim = new THREE.Mesh(G_CYL(0.09, 0.12, 0.42, 10), dark); chim.position.set(0.52, 1.02, 0); eng.add(chim);
+    const lamp = new THREE.Sprite(glowMat('#ffd166', 0.9)); lamp.scale.set(1.4, 1.4, 1); lamp.position.set(0.88, 0.66, 0); eng.add(lamp);
+    const wheelG = G_CYL(0.18, 0.18, 0.06, 14);
+    for (const x of [-0.45, 0, 0.5]) for (const z of [-0.3, 0.3]) { const w = new THREE.Mesh(wheelG, wheelM); w.rotation.x = Math.PI / 2; w.position.set(x, 0.18, z); eng.add(w); }
+    const cars = [eng];
+    for (let i = 0; i < 2; i++) {
+      const c = new THREE.Group();
+      const body = new THREE.Mesh(G_BOX(1.0, 0.5, 0.58), i ? red : dark); body.position.y = 0.6; c.add(body);
+      const top = new THREE.Mesh(G_BOX(1.08, 0.08, 0.66), std('#3a2418', { r: 0.8 })); top.position.y = 0.88; c.add(top);
+      for (const x of [-0.3, 0.3]) for (const z of [-0.3, 0.3]) { const w = new THREE.Mesh(wheelG, wheelM); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); w.position.set(x, 0.15, z); c.add(w); }
+      for (const x of [-0.3, 0, 0.3]) { const win = new THREE.Mesh(G_BOX(0.18, 0.2, 0.02), bas('#ffd166')); win.position.set(x, 0.66, 0.3); c.add(win); }
+      grp.add(c); cars.push(c);
+    }
+    const smokes = []; for (let i = 0; i < 4; i++) { const s = glowDyn('#d8c8b8', 0.8, 0, 0, 0, 0.5, grp); smokes.push(s); }
+    const RX = 4.6, RZ = 1.7, CZ = -8.2;
+    updaters.push((dt, ctx) => {
+      cars.forEach((c, i) => { const a = ctx.et * 0.42 - i * 0.34; c.position.set(Math.cos(a) * RX, 0.15, CZ + Math.sin(a) * RZ); c.rotation.y = -Math.atan2(Math.cos(a) * RZ, -Math.sin(a) * RX); });
+      const a0 = ctx.et * 0.42;
+      smokes.forEach((s, i) => { const ph = ((ctx.et * 0.7 + i * 0.25) % 1 + 1) % 1; s.s.position.set(Math.cos(a0) * RX + 0.5, 1.35 + ph * 1.6, CZ + Math.sin(a0) * RZ); s.s.scale.setScalar(0.5 + ph * 1.6); s.m.opacity = (1 - ph) * 0.55; });
+    });
+    return grp;
+  }
+  function horse(x, z, ry = 0, color = '#5a3420') {
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = ry; addEl(grp);
+    const m = std(color, { r: 0.8 }), dk = std('#2a1a12', { r: 0.8 });
+    const body = new THREE.Mesh(G_CAP(0.24, 0.7), m); body.rotation.z = Math.PI / 2; body.position.y = 0.95; grp.add(body);
+    const neck = new THREE.Mesh(G_CYL(0.1, 0.15, 0.52, 8), m); neck.position.set(0.42, 1.3, 0); neck.rotation.z = -0.6; grp.add(neck);
+    const head = new THREE.Mesh(G_SPH(1, 10, 8), m); head.scale.set(0.3, 0.16, 0.16); head.position.set(0.64, 1.55, 0); head.rotation.z = 0.3; grp.add(head);
+    for (const sx of [-0.34, 0.3]) for (const sz of [-0.14, 0.14]) { const leg = new THREE.Mesh(G_CYL(0.05, 0.04, 0.8, 6), dk); leg.position.set(sx, 0.4, sz); grp.add(leg); }
+    const tail = new THREE.Mesh(G_CYL(0.04, 0.08, 0.5, 6), dk); tail.position.set(-0.52, 0.9, 0); tail.rotation.z = 0.6; grp.add(tail);
+    for (const s of [-0.09, 0.09]) { const ear = new THREE.Mesh(G_CONE(0.04, 0.14, 6), m); ear.position.set(0.56, 1.7, s); grp.add(ear); }
+    const ph = rnd(TAU);
+    updaters.push((dt, ctx) => { grp.position.y = Math.abs(Math.sin(ctx.et * 2.4 + ph)) * 0.12; grp.rotation.x = Math.sin(ctx.et * 2.4 + ph) * 0.05; });
+    return grp;
+  }
+  function cowboyHat(x, y, z, color = '#8a5a30') {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); addEl(grp);
+    const m = std(color, { r: 0.8, e: '#ff8a3d', ei: 0.15 });
+    const crown = new THREE.Mesh(G_CYL(0.26, 0.32, 0.3, 14), m); crown.position.y = 0.12; grp.add(crown);
+    grp.add(new THREE.Mesh(G_CYL(0.62, 0.66, 0.05, 18), m));
+    const band = new THREE.Mesh(G_CYL(0.305, 0.305, 0.09, 14), std('#3a2418', { r: 0.6 })); band.position.y = 0.03; grp.add(band);
+    const ph = rnd(TAU), sp = rnd(0.5, 1.0), y0 = y, x0 = x;
+    updaters.push((dt, ctx) => { grp.position.y = y0 + Math.sin(ctx.et * sp + ph) * 0.35; grp.position.x = x0 + Math.sin(ctx.et * sp * 0.6 + ph) * 0.5; grp.rotation.y = ctx.et * sp + ph; grp.rotation.z = Math.sin(ctx.et * sp + ph) * 0.35; });
+    return grp;
+  }
+  function cactus(x, z, s = 1) {
+    const m = std('#2f8a4a', { r: 0.8, e: '#1f6a34', ei: 0.15 });
+    const g = new THREE.Mesh(G_CAP(0.22 * s, 1.1 * s), m); g.position.set(x, 1.1 * s, z); addEl(g);
+    for (const [sx, sy] of [[-0.42, 0.95], [0.44, 1.2]]) { const arm = new THREE.Mesh(G_CAP(0.15 * s, 0.5 * s), m); arm.position.set(x + sx * s, sy * s, z); addEl(arm); const up = new THREE.Mesh(G_CAP(0.14 * s, 0.38 * s), m); up.position.set(x + sx * 1.36 * s, (sy + 0.34) * s, z); addEl(up); }
+  }
+  function tumbleweed(z, s = 1) {
+    const grp = new THREE.Group(); grp.position.set(0, 0.4 * s, z); addEl(grp);
+    const m = std('#9a7a4a', { r: 0.9, flat: true, e: '#c89a5a', ei: 0.12 });
+    grp.add(new THREE.Mesh(G_ICO(0.38 * s, 1), m));
+    for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(G_TORUS(0.36 * s, 0.025 * s, 5, 12), m); p.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); p.position.set(rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(-0.1, 0.1)); grp.add(p); }
+    const sp = rnd(1.4, 2.4), ph = rnd(TAU);
+    updaters.push((dt, ctx) => { const t = ((ctx.et * sp + ph) % 9 + 9) % 9 / 9; grp.position.x = -4.2 + t * 8.4; grp.position.y = 0.4 * s + Math.abs(Math.sin(ctx.et * 5 + ph)) * 0.18; grp.rotation.z -= dt * 5; grp.rotation.x += dt * 1.4; });
+    return grp;
+  }
+  function bambooCluster(x, z, h = 3.2) {
+    const m = std('#3a9a5a', { r: 0.7, e: '#2a7a44', ei: 0.2 }), ml = std('#57b86a', { r: 0.8, flat: true, e: '#3a9a5a', ei: 0.15 });
+    for (let i = 0; i < 5; i++) {
+      const bx = x + rnd(-0.35, 0.35), bz = z + rnd(-0.3, 0.3), bh = h * rnd(0.7, 1.05);
+      const st = new THREE.Mesh(G_CYL(0.045, 0.06, bh, 7), m); st.position.set(bx, bh / 2, bz); st.rotation.z = rnd(-0.08, 0.08); addEl(st);
+      for (let k = 0; k < 4; k++) { const lf = new THREE.Mesh(G_SPH(0.28, 6, 4), ml); lf.scale.set(1, 0.12, 0.42); lf.position.set(bx + rnd(-0.25, 0.25), bh * rnd(0.7, 1.0), bz + rnd(-0.25, 0.25)); lf.rotation.set(rnd(-0.4, 0.4), rnd(0, 3), rnd(-0.5, 0.5)); addEl(lf); }
+    }
+  }
+
   let fx = null;
 
   // ══════════════════════════ 32 SÀN DIỄN ══════════════════════════
@@ -1656,7 +1891,7 @@ export function createStageWorld(def) {
     P_FALL('snow', ['#ffffff', '#dcecff', '#bfe0ff'], { count: 190, size: 0.18, area: [-3.8, 3.8, 0.2, 6.6, -4.4, 2.6], vMin: 0.35, vMax: 0.9, sway: 0.5 });
     P_FLOAT('glow', ['#ffe27a', '#ffffff', '#bfe0ff'], { count: 36, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.8, 5.4, -4, 1.6], sway: 0.7, twinkle: true });
     fx = fireworks({ colors: ['#ffffff', '#ff4a5a', '#6fe39a', '#ffe27a'], style: 'chrysanthemum', every: 12 });
-  } else if (id === 'tet') {
+  } else if (id === 'tet' || id === 'au06fx-tet') {
     // ── Tết: cổng tam quan đỏ, cột son, mai vàng, pháo, đồng xu ──
     setSky({ top: '#140a1e', mid: '#34101e', bot: '#6a1c1c', horizon: '#b03a20', ground: '#1a0a10', glow: '#ffcf5a', glowY: 2.2, glowR: 1.1, glowA: 0.5, stars: 80, starColor: '#ffe9b8', moon: { x: 3.6, y: 7.6, r: 0.8, color: '#ffe9b8', crescent: true } });
     addFloor({ style: 'red', ground: 'stone', groundBright: '#9a8a8a', emissive: 0.34 });
@@ -1731,7 +1966,7 @@ export function createStageWorld(def) {
     P_RISE('clover', ['#53ff91', '#3ddc84', '#c8ff7a'], { count: 50, size: 0.24, area: [-3.6, 3.6, 0.2, 6, -3.8, 1.8], vMin: 0.15, vMax: 0.4, sway: 0.5 });
     P_FLOAT('glow', ['#fff776', '#c8ff7a', '#53ff91'], { count: 36, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.7, 5.2, -4, 1.5], sway: 0.7, twinkle: true });
     fx = fireworks({ colors: ['#53ff91', '#fff776', '#ffd23a', '#ffffff'], style: 'chrysanthemum', every: 12 });
-  } else if (id === 'tuyetroi') {
+  } else if (id === 'tuyetroi' || id === 'au06fx-tuyet') {
     // ── Lâu Đài Băng: lâu đài pha lê, núi tuyết, cực quang, thông tuyết, tinh thể băng ──
     setSky({ top: '#081428', mid: '#1e3c6a', bot: '#6a8ec0', horizon: '#e6c8dc', ground: '#2a4a76', glow: '#dff2ff', glowY: 1.8, glowR: 1.1, glowA: 0.42, moon: { x: -3.6, y: 7.2, r: 1.0, color: '#f2e8e0' }, stars: 120, starColor: '#eef8ff', aurora: [['#8fe8ff', 8.4, 0.9, 0.4], ['#ffb7e6', 9.6, 0.7, 2.1]], mountains: [{ color: '#5878aa', y: 0.5, h: 5.2, peaks: 9, snow: '#e4f0fc' }, { color: '#32528a', y: 0, h: 3.5, peaks: 11, snow: '#cfe4f8' }] });
     addFloor({ style: 'snow', ground: 'ice', groundBright: '#98a8c8', emissive: 0.26, metal: 0.35 });
@@ -1749,7 +1984,7 @@ export function createStageWorld(def) {
     P_FALL('snow', ['#ffffff', '#dff2ff', '#bfe0ff'], { count: 190, size: 0.18, area: [-3.8, 3.8, 0.2, 6.6, -4.4, 2.6], vMin: 0.3, vMax: 0.85, sway: 0.5 });
     P_FALL('diamond', ['#ffffff', '#bff0ff', '#e4fcff'], { count: 44, size: 0.22, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.4, 6.2, -4, 2], vMin: 0.15, vMax: 0.4, sway: 0.6 });
     fx = fireworks({ colors: ['#70dfff', '#e4fcff', '#ffffff', '#ffb7e6'], style: 'star', every: 12 });
-  } else if (id === 'nganha') {
+  } else if (id === 'nganha' || id === 'au06fx-nganha') {
     // ── Dải Ngân Hà: thiên hà xoắn ốc 3D, hành tinh có vành, sao băng, tinh thể vũ trụ ──
     setSky({ top: '#04030f', mid: '#0c0a2a', bot: '#1e1450', horizon: '#3a2a7a', ground: '#07061c', glow: '#a17bff', glowY: 2.6, glowR: 1.2, glowA: 0.5, stars: 320, milkyWay: { x: -1, y: 7.5, color: '#b79cff' }, moon: { x: 3.6, y: 8.2, r: 0.7, color: '#ffbded' } });
     addFloor({ style: 'obsidian', ground: 'space', groundBright: '#8a86a8', emissive: 0.38, metal: 0.5 });
@@ -1767,7 +2002,7 @@ export function createStageWorld(def) {
     P_FLOAT('spark', ['#ffffff', '#a17bff', '#ffbded', '#6c8cff'], { count: 110, size: 0.2, opacity: 0.9, blending: THREE.AdditiveBlending, area: [-3.8, 3.8, 0.3, 6.2, -4.6, 2.2], sway: 0.6, twinkle: true });
     shootingStars({ count: 6, colors: ['#ffffff', '#b79cff', '#ffbded'], z0: -9, z1: -6, speed: 10 });
     fx = fireworks({ colors: ['#a17bff', '#ffbded', '#ffffff', '#6c8cff'], style: 'star', every: 8 });
-  } else if (id === 'giaidieu') {
+  } else if (id === 'giaidieu' || id === 'au06fx-edm') {
     // ── Giai Điệu: cột equalizer nhảy theo nhạc, khuông nhạc neon, đĩa than, banh disco, nốt nhạc bay ──
     setSky({ top: '#080a24', mid: '#141248', bot: '#2a1a6a', horizon: '#4a2a9a', ground: '#0a0a22', glow: '#36cfff', glowY: 2.4, glowR: 1.1, glowA: 0.55, stars: 100 });
     addFloor({ style: 'neon', ground: 'grid', scroll: 1.0, metal: 0.5, emissive: 0.36 });
@@ -1782,7 +2017,7 @@ export function createStageWorld(def) {
     P_FLOAT('note', ['#36cfff', '#ff4cbf', '#ffe27a', '#ffffff'], { count: 46, size: 0.26, opacity: 0.85, blending: THREE.AdditiveBlending, area: [-3.5, 3.5, 0.8, 5.6, -4, 1.8], sway: 0.8, twinkle: true });
     P_RISE('spark', ['#36cfff', '#ff4cbf', '#ffe27a'], { count: 50, size: 0.18, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.2, 6, -4, 1.6], vMin: 0.2, vMax: 0.6, sway: 0.5 });
     fx = fireworks({ colors: ['#36cfff', '#ff4cbf', '#ffe27a', '#ffffff'], style: 'chrysanthemum', every: 8 });
-  } else if (id === 'anhdao') {
+  } else if (id === 'anhdao' || id === 'au06fx-anhdao') {
     // ── Anh Đào: cổng torii đỏ, rừng hoa anh đào, cánh hoa rơi, đèn đá ──
     setSky({ top: '#1a0c2e', mid: '#4a1e58', bot: '#a84a86', horizon: '#ffb7d6', ground: '#2a1430', glow: '#ffb7d6', glowY: 1.8, glowR: 1.1, glowA: 0.6, moon: { x: 3.6, y: 7.0, r: 1.25, color: '#ffe6f2' }, stars: 100, starColor: '#ffe0ee', clouds: [{ y: 4.6, color: '#ffc0da', alpha: 0.32, n: 5 }] });
     addFloor({ style: 'marble', ground: 'stone', groundBright: '#c8b8d0', emissive: 0.3 });
@@ -1892,7 +2127,7 @@ export function createStageWorld(def) {
     shootingStars({ count: 12, colors: ['#ffffff', '#9fd8ff', '#ffe9a8'], z0: -10, z1: -4.5, speed: 12 });
     P_FLOAT('spark', ['#ffffff', '#9fd8ff', '#ffe9a8'], { count: 90, size: 0.2, opacity: 0.85, blending: THREE.AdditiveBlending, area: [-3.8, 3.8, 0.4, 6.2, -4.6, 2.2], sway: 0.6, twinkle: true });
     fx = fireworks({ colors: ['#63b9ff', '#ffeda9', '#ffffff'], style: 'star', every: 12 });
-  } else if (id === 'hoanggia') {
+  } else if (id === 'hoanggia' || id === 'au06fx-hoanggia') {
     // ── Hoàng Gia: đại sảnh cột vàng, vòm vàng, đèn chùm pha lê, rèm nhung, vương miện ──
     setSky({ top: '#160c1e', mid: '#33180e', bot: '#5e3412', horizon: '#a86a20', ground: '#1c1008', glow: '#ffcf5a', glowY: 2.4, glowR: 1.05, glowA: 0.5, stars: 70, starColor: '#ffe9b8' });
     addFloor({ style: 'gold', ground: 'cobble', groundBright: '#b89a7a', emissive: 0.36, metal: 0.5 });
@@ -1968,6 +2203,198 @@ export function createStageWorld(def) {
     P_FALL('petal', ['#ffd0e0', '#ffffff', '#ffadc0', '#fff0c0'], { count: 130, size: 0.22, area: [-3.8, 3.8, 0.2, 6.4, -4.2, 2.4], vMin: 0.22, vMax: 0.6, sway: 0.65 });
     P_FLOAT('glow', ['#fff0c0', '#ffd0e0', '#ffffff'], { count: 44, size: 0.22, opacity: 0.6, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.8, 5.6, -4, 1.6], sway: 0.7, twinkle: true });
     fx = fireworks({ colors: ['#ffad96', '#fff0b8', '#ffd0e0', '#ffffff'], style: 'willow', every: 12 });
+  } else if (id === 'au06-atlantis') {
+    // ── Atlantis dưới đáy biển (au06.online): cung điện dưới biển, Poseidon giơ đinh ba gọi sét, sứa/cá heo/cá đuối/rùa/cá voi phát sáng ──
+    setSky({ top: '#02101e', mid: '#062a4a', bot: '#0a4a6a', horizon: '#1a8aa8', ground: '#041826', glow: '#5fe8ff', glowY: 2.2, glowR: 1.2, glowA: 0.6, stars: 0, clouds: [{ y: 8.6, color: '#123e6e', alpha: 0.65, n: 8, scale: 1.6 }, { y: 6.6, color: '#0c3058', alpha: 0.6, n: 7, scale: 1.4 }, { y: 10.2, color: '#1a4e86', alpha: 0.45, n: 6, scale: 1.8 }] });
+    addFloor({ style: 'water', ground: 'underwater', groundBright: '#8ac6d8', emissive: 0.34, metal: 0.3 });
+    waterStrip({ y: -0.02, z: -8.6, w: 34, d: 8, color: '#22d3ee' });
+    box(6.4, 0.5, 2.4, '#2e6a80', 0, 0.5, -6.6, { r: 0.6, e: '#5fd8ff', ei: 0.22 });
+    columns([[-2.7, -5.4, 4.6], [-1.6, -5.6, 5.2], [1.6, -5.6, 5.2], [2.7, -5.4, 4.6]], { color: '#7fb8c8', accent: '#ffd27a', glowC: '#7cf0ff', r: 0.22 });
+    box(5.6, 0.45, 2.0, '#245a70', 0, 5.55, -5.8, { r: 0.5, e: '#5fd8ff', ei: 0.25 });
+    cone(2.3, 1.6, '#d9a441', 0, 6.55, -5.8, { seg: 4, ry: Math.PI / 4, r: 0.45, flat: true, e: '#ffd27a', ei: 0.35 });
+    for (const s of [-1, 1]) { cyl(0.5, 0.62, 4.2, '#5fa0b8', s * 2.3, 2.6, -6.9, { r: 0.5, e: '#5fd8ff', ei: 0.25 }); cone(0.75, 1.1, '#d9a441', s * 2.3, 5.25, -6.9, { seg: 6, r: 0.45, flat: true, e: '#ffd27a', ei: 0.35 }); }
+    glow('#7cf0ff', 5.5, 0, 3.0, -6.8, 0.4);
+    const pc = '#5aa8c8', px = -0.8, pz = -8.4;
+    cyl(1.15, 1.55, 3.4, pc, px, 2.0, pz, { r: 0.65, e: '#2f8ab8', ei: 0.3, m: 0.15 });
+    sph(0.86, pc, px, 4.25, pz, { r: 0.65, e: '#2f8ab8', ei: 0.3 });
+    for (let i = 0; i < 5; i++) cone(0.17, 0.72, '#ffd27a', px - 0.68 + i * 0.34, 5.22 + (i % 2) * 0.14, pz, { e: '#ffd27a', ei: 0.8, m: 0.6, r: 0.3 });
+    mk(G_CYL(0.32, 0.42, 2.4, 10), std(pc, { r: 0.6, e: '#2f8ab8', ei: 0.3 }), px + 1.15, 3.35, pz + 0.15, 0, 0, -0.95);
+    const tx2 = px + 2.28, tz2 = pz + 0.55;
+    cyl(0.09, 0.12, 5.4, '#ffd27a', tx2, 4.5, tz2, { e: '#ffe27a', ei: 0.85, m: 0.7, r: 0.25 });
+    for (const [off, hh, yy] of [[0, 2.0, 7.55], [0.36, 1.5, 7.3], [-0.36, 1.5, 7.3]]) cyl(0.05, 0.075, hh, '#ffd27a', tx2 + off, yy, tz2, { e: '#ffe27a', ei: 0.95, m: 0.7, r: 0.25 });
+    box(0.92, 0.12, 0.12, '#ffd27a', tx2, 6.85, tz2, { e: '#ffe27a', ei: 0.9, m: 0.7 });
+    glow('#ffe27a', 3.4, tx2, 7.2, tz2, 0.6);
+    jellyfish(-2.3, 4.4, -4.6, 1.1, '#7cf0ff'); jellyfish(2.5, 3.6, -4.9, 1.2, '#c9a7ff'); jellyfish(-1.2, 5.6, -6.4, 0.85, '#7cffd9'); jellyfish(1.6, 5.2, -6.8, 0.9, '#ff9ad8'); jellyfish(3.3, 4.9, -6.0, 0.7, '#9fe8ff'); jellyfish(-3.3, 5.8, -6.0, 0.75, '#7cf0ff');
+    manta(-1.6, -4.4, 1.15, '#3ab8d8', 3.9, 2.2, 0.32); manta(1.8, -5.2, 1.0, '#6a9af0', 4.6, 2.0, -0.28); manta(0.2, -6.2, 0.85, '#8fd8ff', 5.4, 1.6, 0.24);
+    dolphin({ x: 0, z: -4.0, rx: 2.3, rz: 1.1, y0: 0.35, jump: 1.9, speed: 0.55, s: 1.15, color: '#7fd8ff' });
+    dolphin({ x: 0, z: -5.2, rx: 2.9, rz: 1.3, y0: 0.3, jump: 1.5, speed: -0.42, s: 0.95, color: '#9fe8ff' });
+    turtle(-6.4, 1.05, 2.6, 1.0, 0.26); turtle(-7.4, 0.85, 3.2, 1.2, -0.2);
+    whale(-2.6, 5.4, -10.8, 2.2, '#2f6a98'); whale(3.2, 6.6, -12.0, 1.6, '#3a7ab0');
+    crystals([[-2.9, 0.8, -2.4, 1.6, '#7cf0ff'], [2.95, 0.9, -2.5, 1.7, '#c9a7ff'], [-3.4, 0.5, -3.4, 1.0, '#7cffd9'], [3.45, 0.55, -3.5, 1.05, '#9fe8ff'], [0, 0.6, -4.9, 1.1, '#bff7ff']], '#7cf0ff', '#c9a7ff');
+    lightningStrike({ color: '#cfe8ff', count: 5, every: [1.0, 2.4] });
+    beams({ colors: ['#22d3ee', '#7c5cff', '#7cf0ff'], count: 5, opacity: 0.14, top: 8.0, z: -3.2, radius: 1.3, spread: 3.2, speed: 0.25 });
+    P_RISE('bubble', ['#bff7ff', '#ffffff', '#22d3ee', '#c9a7ff'], { count: 130, size: 0.26, opacity: 0.85, blending: THREE.AdditiveBlending, area: [-3.8, 3.8, 0.1, 6.4, -4.8, 2.2], vMin: 0.35, vMax: 1.1, sway: 0.4 });
+    P_FLOAT('glow', ['#7cf0ff', '#c9a7ff', '#ffffff'], { count: 44, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.6, 5.6, -4.4, 1.6], sway: 0.8, twinkle: true });
+    fx = fireworks({ colors: ['#22d3ee', '#7c5cff', '#bff7ff', '#ffffff'], style: 'bubbles', every: 8 });
+  } else if (id === 'au06-west') {
+    // ── Cowboy hoàng hôn (au06.online): sa mạc dưới hoàng hôn đỏ, mặt trời vàng khổng lồ, saloon, tàu hỏa, ngựa, xương rồng, mũ cao bồi ──
+    setSky({ top: '#2a0820', mid: '#7a1a24', bot: '#ff5a1a', horizon: '#ffb02a', ground: '#5a1a12', glow: '#ffcf5a', glowY: 2.2, glowR: 1.25, glowA: 0.85, sun: { x: 0, y: 3.2, r: 2.1, color: '#ffd166' }, stars: 0, clouds: [{ y: 6.6, color: '#ff8a3d', alpha: 0.4, n: 6, scale: 1.3 }, { y: 8.6, color: '#c83a3a', alpha: 0.35, n: 6, scale: 1.5 }], mountains: [{ color: '#6a2418', y: 0.2, h: 3.2, peaks: 7, profile: (t) => 0.75 + 0.25 * Math.cos(t * 6) }, { color: '#3a1410', y: 0, h: 2.0, peaks: 9 }] });
+    addFloor({ style: 'wood', ground: 'sand', groundBright: '#b88a5a', emissive: 0.3 });
+    const sz0 = -6.2;
+    box(5.6, 2.7, 2.2, '#6a3a22', 0, 1.35, sz0, { r: 0.85, e: '#ff7a2a', ei: 0.1 });
+    box(6.2, 0.35, 2.6, '#3a2014', 0, 2.85, sz0, { r: 0.85, e: '#ff8a3d', ei: 0.12 });
+    box(6.3, 0.16, 2.8, '#8a4a2a', 0, 3.08, sz0 + 0.05, { r: 0.8 });
+    for (const cx of [-2.7, -0.9, 0.9, 2.7]) cyl(0.09, 0.11, 2.5, '#4a2a18', cx, 1.25, sz0 + 1.2, { r: 0.85 });
+    box(6.0, 0.14, 1.3, '#7a3f24', 0, 2.55, sz0 + 0.9, { r: 0.8, rx: 0.12 });
+    box(0.9, 1.7, 0.08, '#2a140c', 0, 1.0, sz0 + 1.12);
+    for (const wx of [-1.9, 1.9]) box(0.9, 0.8, 0.06, '#ffcf6a', wx, 1.55, sz0 + 1.12, { e: '#ffb347', ei: 0.9, r: 0.5 });
+    box(3.0, 0.7, 0.12, '#2a140c', 0, 3.55, sz0 + 1.15, { r: 0.8 });
+    const signTex = track(tex(256, 64, (g, W, H) => { g.fillStyle = '#2a140c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#ffd166'; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, H - 8); g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd166'; g.shadowColor = '#ff8a3d'; g.shadowBlur = 12; g.fillText('SALOON', W / 2, H / 2 + 2); }));
+    const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(2.9, 0.66)), track(new THREE.MeshBasicMaterial({ map: signTex, transparent: true, toneMapped: false, fog: false })));
+    sign.position.set(0, 3.55, sz0 + 1.23); addEl(sign);
+    glow('#ffb347', 5.0, 0, 2.2, sz0 + 1.3, 0.35);
+    cactus(-2.85, -1.9, 1.1); cactus(2.95, -2.1, 1.2); cactus(-3.5, -4.2, 0.95); cactus(3.6, -4.4, 1.0); cactus(-1.9, -4.9, 0.7);
+    horse(-2.2, -3.1, 0.5, '#5a3420'); horse(2.25, -3.3, -0.5, '#7a4a2a'); horse(0.6, -4.4, 0.1, '#3a2418');
+    cowboyHat(-1.5, 4.2, -2.4, '#8a5a30'); cowboyHat(1.3, 4.7, -2.9, '#6a4426'); cowboyHat(0.2, 5.0, -3.3, '#a06a3a'); cowboyHat(2.4, 4.1, -2.2, '#7a4a28');
+    tumbleweed(-1.6, 0.9); tumbleweed(-2.6, 0.65);
+    westTrain();
+    beams({ colors: ['#ff8a3d', '#ffd166'], count: 3, opacity: 0.14, top: 6.4, z: -2.6, spread: 2.8 });
+    P_FALL('petal', ['#ffb347', '#ff8a3d', '#e8c48a'], { count: 80, size: 0.17, area: [-3.8, 3.8, 0.2, 6.0, -4, 2.4], vMin: 0.2, vMax: 0.55, sway: 0.5 });
+    P_FLOAT('glow', ['#ffd166', '#ff8a3d', '#ffb347'], { count: 36, size: 0.2, opacity: 0.5, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.6, 5.2, -4.2, 1.4], sway: 0.7, twinkle: true });
+    fx = fireworks({ colors: ['#ff8a3d', '#ffd166', '#ff5a1a', '#fff1b8'], style: 'chrysanthemum', every: 12 });
+  } else if (id === 'au06-tetpond') {
+    // ── Hồ sen hoa đăng (au06.online): đêm giao thừa trên hồ sen, hoa đăng trôi quanh chân, cổng Tết, mai đào nở rộ, pháo hoa ──
+    setSky({ top: '#0a0a28', mid: '#1e1a52', bot: '#3a2a6a', horizon: '#8a3a52', ground: '#100c24', glow: '#ff5a4a', glowY: 2.0, glowR: 1.1, glowA: 0.5, moon: { x: 0, y: 6.9, r: 1.7, color: '#fff3c4' }, stars: 170, starColor: '#ffe9c8' });
+    addFloor({ style: 'red', ground: 'water', groundBright: '#8a94a8', emissive: 0.32 });
+    waterStrip({ y: -0.02, z: -7.4, w: 34, d: 11, color: '#ffbc44' });
+    for (const s of [-1, 1]) { cyl(0.2, 0.24, 4.3, '#c0281c', s * 1.9, 2.15, -6.2, { r: 0.6, e: '#ff4030', ei: 0.2 }); box(0.55, 0.24, 0.55, '#ffd166', s * 1.9, 0.12, -6.2, { m: 0.5, r: 0.4 }); }
+    box(4.7, 0.28, 0.34, '#b02a1c', 0, 4.42, -6.2); box(4.2, 0.22, 0.3, '#ffcf5a', 0, 4.72, -6.2, { m: 0.4, r: 0.4, e: '#ffcf5a', ei: 0.3 });
+    for (const [cx, cw, cy] of [[-1.9, 2.0, 4.55], [1.9, 2.0, 4.55], [0, 1.9, 5.0]]) cone(cw * 0.62, 0.72, '#e0a02a', cx, cy + 0.3, -6.2, { seg: 4, ry: Math.PI / 4, r: 0.55, flat: true, e: '#ffcf5a', ei: 0.25 });
+    box(2.2, 0.12, 0.3, '#b02a1c', 0, 4.98, -6.2);
+    for (const s of [-1, 1]) lantern3D(s * 1.9, 5.3, -5.9, { color: '#ff3a2a', size: 0.32 });
+    stringLights(-3.4, 3.4, 5.7, -3.0, { sag: 0.65, count: 13, colors: ['#ff403c', '#ffd95b', '#ff7a3a'], size: 0.62 });
+    sakuraTree(-2.95, -3.5, 3.7, { canopy: ['#ffc21a', '#ffcf3a', '#ffaa00', '#ffdc5a'] });
+    sakuraTree(3.0, -3.7, 3.8, { canopy: ['#ff6aa8', '#ff85bb', '#f05a98', '#ffa3cf'] });
+    sakuraTree(-3.8, -5.4, 3.4, { canopy: ['#ff6aa8', '#ff85bb', '#f05a98', '#ffa3cf'] });
+    bridge(0, -5.6, 7.2, '#8e4a2a', '#ffcf6a');
+    for (const [lx, lz, lr] of [[-2.6, -4.2, 0.46], [2.7, -4.3, 0.5], [-1.2, -5.0, 0.4], [1.3, -5.1, 0.42], [0.2, -3.9, 0.36], [-3.3, -3.0, 0.4], [3.35, -3.1, 0.42]]) lilyPad(lx, lz, lr, pick(['#2f8f5f', '#3aa66a', '#257a52']));
+    lotusFlower(-2.5, 0.03, -4.2, 1.1, '#ff8fb8', '#ffe27a'); lotusFlower(2.6, 0.03, -4.3, 1.05, '#ffc0da', '#ffe27a'); lotusFlower(-1.2, 0.03, -5.0, 0.9, '#ff7fb3', '#ffe27a'); lotusFlower(1.35, 0.03, -5.1, 0.95, '#ffb7d6', '#ffe27a'); lotusFlower(0.2, 0.03, -3.9, 0.85, '#ff9ec7', '#ffe27a');
+    for (let i = 0; i < 12; i++) floatingLantern(rnd(-2.4, 2.4), rnd(-5.6, -3.6), rnd(0.75, 1.05), pick(['#ffbc44', '#ff90cd', '#ffd27a', '#ff5a4a']), '#fff1b8', rnd(1.2, 2.2), rnd(0.4, 0.8), rnd(0.08, 0.16));
+    for (let i = 0; i < 10; i++) lantern3D(rnd(-3.2, 3.2), rnd(0.6, 4.0), rnd(-6.8, -4.2), { color: pick(['#ffbc44', '#ff5a4a', '#ffd27a', '#ff90cd']), size: rnd(0.16, 0.24), rise: true, speed: 0.15, sway: 0.18, topY: 5.6 });
+    bigRing(0, 2.6, -4.8, 3.0, 0.05, '#ffcf6a', { arc: Math.PI, ei: 0.5 });
+    beams({ colors: ['#ff5a4a', '#ffcf6a'], count: 2, opacity: 0.12, top: 6.4, z: -2.8, spread: 2.6 });
+    P_RISE('lantern', ['#ffbc44', '#ff5a4a', '#ffd27a', '#fff1b8'], { count: 56, size: 0.24, area: [-3.8, 3.8, 0.2, 6.0, -5.4, 1.4], vMin: 0.2, vMax: 0.5, sway: 0.4 });
+    P_FALL('petal', ['#ff8fb8', '#ffe066', '#ffc0da', '#fff1b8'], { count: 70, size: 0.2, area: [-3.8, 3.8, 0.2, 6.0, -4.2, 2.4], vMin: 0.2, vMax: 0.5, sway: 0.6 });
+    P_FLOAT('glow', ['#ffbc44', '#ffe9a8', '#ff90cd'], { count: 36, size: 0.2, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.6, 5.0, -4.6, 1.4], sway: 0.7, twinkle: true });
+    fx = fireworks({ colors: ['#ff5a4a', '#ffcf6a', '#ff90cd', '#ffffff'], style: 'willow', every: 8 });
+  } else if (id === 'au06-tettown') {
+    // ── Giao thừa ấm (au06.online): phố cổ đèn lồng bên ao nước ngọc lục, tre, đá rêu, đom đóm, lì xì rơi ──
+    setSky({ top: '#07161e', mid: '#0e2e36', bot: '#1a4a46', horizon: '#3a6a4a', ground: '#08161a', glow: '#ffb347', glowY: 2.0, glowR: 0.95, glowA: 0.45, moon: { x: 3.5, y: 7.6, r: 0.8, color: '#fff3da', crescent: true }, stars: 160, starColor: '#e8f6e0' });
+    addFloor({ style: 'stone', ground: 'grass', groundBright: '#7a9a8a', emissive: 0.28 });
+    waterStrip({ y: -0.015, z: -6.6, w: 18, d: 5.6, color: '#2adf9a' });
+    for (const [hx, hz, hw, hh] of [[-3.4, -6.0, 2.8, 2.5], [0.1, -8.0, 3.0, 2.9], [3.5, -6.2, 2.8, 2.6]]) {
+      box(hw, hh, 1.7, '#3a2a26', hx, hh / 2, hz, { r: 0.85, e: '#ff8a3a', ei: 0.1 });
+      cone(hw * 0.78, 1.05, '#5a3a2a', hx, hh + 0.5, hz, { seg: 4, ry: Math.PI / 4, r: 0.75, flat: true, e: '#ffb347', ei: 0.18 });
+      for (let k = 0; k < 3; k++) box(0.46, 0.56, 0.03, '#ffcf8a', hx + rnd(-0.8, 0.8), rnd(0.8, hh - 0.4), hz + 0.87, { basic: true });
+    }
+    stringLights(-3.5, 3.5, 5.5, -2.7, { sag: 0.6, count: 11, colors: ['#ff5a4a', '#ffd166', '#ff9a3a'], size: 0.68 });
+    for (let i = 0; i < 9; i++) lantern3D(-2.9 + i * 0.72, 5.5 - Math.sin(Math.PI * i / 8) * 0.6, -2.7 + rnd(-0.08, 0.08), { color: pick(['#ff5a4a', '#ffd166', '#ff9a3a', '#ff3a2a']), size: 0.28 });
+    bambooCluster(-3.2, -3.3, 4.2); bambooCluster(3.3, -3.5, 4.4); bambooCluster(-3.8, -5.0, 3.8); bambooCluster(3.9, -5.2, 4.0);
+    for (const [rx2, rz2, rs] of [[-2.5, -5.0, 0.5], [2.6, -5.1, 0.55], [-1.4, -6.1, 0.4], [1.5, -6.2, 0.42], [0.2, -5.6, 0.36]]) sph(rs, '#3a6a4a', rx2, rs * 0.5, rz2, { r: 0.9, flat: true, sx: 1.25, sy: 0.7, sz: 1, e: '#2a8a5a', ei: 0.2 });
+    for (const [lx, lz] of [[-2.4, -4.5], [2.5, -4.6], [-1.2, -5.2], [1.3, -5.3]]) lilyPad(lx, lz, 0.42, '#2f8f5f');
+    koi({ z: -5.4, rx: 1.8, rz: 0.8, color: '#ff7a3a', accent: '#ffffff', speed: 0.45, s: 0.9 });
+    bigRing(0, 2.5, -4.8, 2.9, 0.05, '#ffcf6a', { arc: Math.PI, ei: 0.5 });
+    beams({ colors: ['#ff5a4a', '#ffcf6a'], count: 2, opacity: 0.11, top: 6.4, z: -2.8, spread: 2.6 });
+    P_FLOAT('glow', ['#fff7a8', '#d8ffa0', '#ffd166'], { count: 70, size: 0.2, opacity: 0.9, blending: THREE.AdditiveBlending, area: [-3.8, 3.8, 0.4, 5.0, -4.6, 2.0], sway: 1.1, twinkle: true });
+    P_FALL('confetti', ['#e02a1e', '#ff4030', '#ffd166', '#ffcf5a'], { count: 70, size: 0.18, area: [-3.8, 3.8, 0.2, 6.0, -4.0, 2.2], vMin: 0.3, vMax: 0.75, sway: 0.6 });
+    fx = fireworks({ colors: ['#ff5a4a', '#ffd166', '#ff9a3a', '#ffffff'], style: 'willow', every: 12 });
+  } else if (id === 'au06-noel3') {
+    // ── Lâu đài băng Giáng Sinh (au06.online): sàn băng dưới cực quang, cây thông lớn, lâu đài băng, nhà gỗ, ông già Noel + xe trượt bay ──
+    setSky({ top: '#06122c', mid: '#0e2a5a', bot: '#1e4a8a', horizon: '#7ac0ff', ground: '#081a36', glow: '#9fe0ff', glowY: 2.0, glowR: 1.1, glowA: 0.5, moon: { x: -3.5, y: 7.6, r: 0.95, color: '#f2f8ff' }, stars: 180, starColor: '#e8f4ff', aurora: [['#7dffcf', 8.6, 0.9, 0.4], ['#7db8ff', 9.8, 0.7, 2.1], ['#c78cff', 8.9, 0.6, 4.0]] });
+    auroraBands(['#7dffcf', '#7db8ff', '#c78cff'], -13, 7.4);
+    addFloor({ style: 'ice', ground: 'snow', groundBright: '#a8b8d8', emissive: 0.3, metal: 0.35 });
+    for (const [tx, th, tw, tz] of [[-2.9, 4.6, 0.72, -8.2], [-1.8, 3.4, 0.5, -7.4], [2.9, 4.8, 0.74, -8.4], [1.9, 3.5, 0.52, -7.6]]) {
+      cyl(tw * 0.55, tw * 0.62, th, '#bfe4ff', tx, th / 2, tz, { r: 0.3, m: 0.2, e: '#70dfff', ei: 0.35, op: 0.94 });
+      cone(tw * 0.8, tw * 2.1, '#e4fcff', tx, th + tw * 1.05, tz, { seg: 6, r: 0.25, e: '#bff0ff', ei: 0.5, op: 0.95 });
+      glow('#bff0ff', tw * 4, tx, th + 0.4, tz, 0.4);
+      for (let k = 0; k < 2; k++) box(0.14, 0.26, 0.04, '#ffe9a8', tx + rnd(-0.2, 0.2), th * rnd(0.4, 0.8), tz + tw * 0.58, { basic: true });
+    }
+    (() => {
+      const cx = 0.1, cz = -5.6, h = 5.2;
+      pines([[cx, cz, h]], { leaf: '#1a6a48', leaf2: '#114a34', snowCap: true, lights: ['#ff4a4a', '#ffe27a', '#5ee0ff', '#6fe39a', '#ff8fb3', '#ffffff'] });
+      const star = new THREE.Mesh(G_OCT(0.34), std('#ffe27a', { e: '#ffd166', ei: 1.1, m: 0.5, r: 0.3 })); star.position.set(cx, 1.02 * h + 0.2, cz); star.scale.set(1, 1.35, 1); addEl(star);
+      glow('#ffe27a', 3.0, cx, 1.02 * h + 0.25, cz, 0.65);
+    })();
+    const hx = 2.45, hz = -4.4;
+    box(1.7, 1.25, 1.3, '#6a4426', hx, 0.62, hz, { r: 0.85, e: '#ff8a3d', ei: 0.12 });
+    cone(1.35, 0.85, '#f4fbff', hx, 1.62, hz, { seg: 4, ry: Math.PI / 4, r: 0.85, flat: true, e: '#ffffff', ei: 0.3 });
+    box(0.34, 0.5, 0.04, '#ffcf7a', hx - 0.3, 0.62, hz + 0.67, { basic: true }); box(0.34, 0.44, 0.04, '#ffcf7a', hx + 0.32, 0.68, hz + 0.67, { basic: true });
+    glow('#ffb347', 2.0, hx, 0.9, hz + 0.8, 0.4);
+    santaSleigh();
+    crystals([[-3.2, 0.55, -1.8, 0.9, '#dff6ff'], [3.2, 0.6, -1.9, 0.95, '#e8f8ff'], [-2.3, 0.35, -3.6, 0.62, '#bff0ff'], [2.3, 0.4, -3.8, 0.66, '#c8f2ff']]);
+    pines([[-3.7, -3.6, 2.9], [3.8, -3.8, 3.1]], { leaf: '#1c6a52', leaf2: '#124a3e', snowCap: true, lights: ['#ff4a4a', '#ffe27a', '#5ee0ff'] });
+    giftBox(-2.1, -1.7, 0.5, '#ff4a5a', '#ffe27a'); giftBox(-2.65, -1.25, 0.38, '#3aa66a', '#ffffff'); giftBox(2.2, -2.4, 0.42, '#5ee0ff', '#ff8fb3');
+    const sx2 = 1.55, sz2 = -2.2; sph(0.3, '#f4f9ff', sx2, 0.3, sz2, { r: 0.6, e: '#bfe0ff', ei: 0.25 }); sph(0.22, '#f4f9ff', sx2, 0.72, sz2, { r: 0.6 }); sph(0.16, '#ffffff', sx2, 1.0, sz2, { r: 0.6 }); cone(0.035, 0.13, '#ff8a2a', sx2, 1.0, sz2 + 0.18, { rx: Math.PI / 2, r: 0.5 }); cyl(0.14, 0.16, 0.18, '#2a3a5a', sx2, 1.21, sz2); cyl(0.2, 0.2, 0.04, '#2a3a5a', sx2, 1.12, sz2);
+    bigRing(0, 2.8, -4.6, 3.0, 0.05, '#bff0ff', { arc: Math.PI, ei: 0.5 });
+    beams({ colors: ['#4aa8ff', '#e0f2fe', '#ff5a5a'], count: 4, opacity: 0.11, top: 6.4, z: -2.8 });
+    P_FALL('snow', ['#ffffff', '#dff2ff', '#bfe0ff'], { count: 190, size: 0.18, area: [-3.8, 3.8, 0.2, 6.6, -4.4, 2.6], vMin: 0.3, vMax: 0.85, sway: 0.5 });
+    P_FLOAT('glow', ['#ffe27a', '#ffffff', '#bfe0ff'], { count: 36, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.8, 5.4, -4, 1.6], sway: 0.7, twinkle: true });
+    fx = fireworks({ colors: ['#ffffff', '#ff4a5a', '#6fe39a', '#ffe27a'], style: 'chrysanthemum', every: 10 });
+  } else if (id === 'au06-noel2') {
+    // ── Hội chợ Giáng Sinh (au06.online): vòng quay khổng lồ, vòng xoay ngựa gỗ, pháo hoa quanh sàn băng bông tuyết phát sáng ──
+    setSky({ top: '#08102c', mid: '#16225a', bot: '#2a2a7a', horizon: '#6a4aa0', ground: '#0a1230', glow: '#ff9ad8', glowY: 2.2, glowR: 1.1, glowA: 0.5, moon: { x: 3.4, y: 8.0, r: 0.75, color: '#fff3d8', crescent: true }, stars: 190, starColor: '#e8ecff', aurora: [['#ff8fd0', 8.8, 0.7, 0.6], ['#7db8ff', 9.6, 0.6, 2.4]] });
+    auroraBands(['#ff8fd0', '#7db8ff', '#c78cff'], -13.5, 7.6);
+    addFloor({ style: 'snow', ground: 'snow', groundBright: '#9fb4dc', emissive: 0.32, metal: 0.3 });
+    ferrisWheel(-1.5, 4.3, -8.0, 2.25);
+    carousel(2.1, -4.6, 1.15);
+    pines([[-3.6, -3.4, 3.2], [3.75, -6.0, 3.4], [-3.9, -5.8, 3.5], [3.6, -2.6, 2.7]], { leaf: '#1a6650', leaf2: '#114a3c', snowCap: true, lights: ['#ff4a4a', '#ffe27a', '#5ee0ff', '#6fe39a', '#ff8fb3', '#ffffff'] });
+    const tx3 = -2.6, tz3 = -5.2;
+    box(1.2, 0.9, 0.9, '#f4f0ea', tx3, 0.45, tz3, { r: 0.7 }); box(1.26, 0.16, 0.96, '#d92b3a', tx3, 0.9, tz3, { r: 0.6, e: '#ff4a5a', ei: 0.2 });
+    for (let k = 0; k < 4; k++) box(0.26, 0.28, 0.05, k % 2 ? '#ff8fb3' : '#ffe27a', tx3 - 0.42 + k * 0.28, 1.08, tz3 + 0.5, { rz: k % 2 ? 0.6 : -0.6, basic: true });
+    giftBox(2.05, -2.4, 0.5, '#ff4a5a', '#ffe27a'); giftBox(2.6, -2.0, 0.4, '#3aa66a', '#ffffff'); giftBox(-2.0, -1.8, 0.45, '#ffd166', '#5ee0ff');
+    const sx3 = 2.85, sz3 = -1.35; sph(0.34, '#f4f9ff', sx3, 0.34, sz3, { r: 0.6, e: '#bfe0ff', ei: 0.25 }); sph(0.25, '#f4f9ff', sx3, 0.82, sz3, { r: 0.6 }); sph(0.18, '#ffffff', sx3, 1.14, sz3, { r: 0.6 }); cone(0.04, 0.15, '#ff8a2a', sx3, 1.14, sz3 + 0.2, { rx: Math.PI / 2, r: 0.5 }); cyl(0.15, 0.17, 0.18, '#2a3a5a', sx3, 1.36, sz3); cyl(0.22, 0.22, 0.04, '#2a3a5a', sx3, 1.27, sz3);
+    bigRing(0, 2.8, -4.6, 3.0, 0.05, '#ffd0e8', { arc: Math.PI, ei: 0.5 });
+    beams({ colors: ['#ff8fd0', '#7db8ff', '#ffe066'], count: 4, opacity: 0.12, top: 6.6, z: -2.8 });
+    P_FALL('snow', ['#ffffff', '#dff2ff', '#ffd0ee'], { count: 170, size: 0.18, area: [-3.8, 3.8, 0.2, 6.6, -4.4, 2.6], vMin: 0.3, vMax: 0.8, sway: 0.5 });
+    P_FLOAT('glow', ['#ffe27a', '#ff8fd0', '#9fe8ff'], { count: 40, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.8, 5.4, -4, 1.6], sway: 0.7, twinkle: true });
+    fx = fireworks({ colors: ['#ff5a7a', '#7ee0ff', '#ffe066', '#ffffff'], style: 'chrysanthemum', every: 8 });
+  } else if (id === 'au06-noel') {
+    // ── Cung điện mùa đông (au06.online): cung điện băng trang trí ruy băng đỏ, tuần lộc và hàng thông, sàn băng vân sáng xanh ──
+    setSky({ top: '#06122e', mid: '#10285a', bot: '#1e4a8a', horizon: '#8ac8ff', ground: '#081a36', glow: '#bfe8ff', glowY: 2.0, glowR: 1.1, glowA: 0.5, moon: { x: 3.4, y: 7.8, r: 0.9, color: '#f4faff' }, stars: 190, starColor: '#e8f4ff', aurora: [['#8fe8ff', 8.8, 0.8, 0.5], ['#ffb7e6', 9.8, 0.6, 2.2]] });
+    auroraBands(['#8fe8ff', '#ffb7e6', '#b49cff'], -13.5, 7.5);
+    addFloor({ style: 'ice', ground: 'snow', groundBright: '#8ea8d8', emissive: 0.3, metal: 0.4 });
+    for (const [tx, th, tw, tz] of [[-2.1, 5.2, 0.8, -8.6], [-0.7, 6.2, 0.86, -9.4], [0.8, 6.0, 0.84, -9.4], [2.2, 5.0, 0.8, -8.7], [-3.1, 3.8, 0.6, -7.8], [3.2, 3.9, 0.62, -7.9]]) {
+      cyl(tw * 0.55, tw * 0.62, th, '#c8ecff', tx, th / 2, tz, { r: 0.3, m: 0.2, e: '#70dfff', ei: 0.38, op: 0.94 });
+      cone(tw * 0.82, tw * 2.2, '#e8fbff', tx, th + tw * 1.1, tz, { seg: 6, r: 0.25, e: '#bff0ff', ei: 0.55, op: 0.95 });
+      glow('#bff0ff', tw * 4, tx, th + 0.4, tz, 0.42);
+      for (let k = 0; k < 3; k++) box(0.14, 0.28, 0.04, '#ffe9a8', tx + rnd(-0.22, 0.22), th * rnd(0.35, 0.82), tz + tw * 0.58, { basic: true });
+      const rib = new THREE.Mesh(G_TORUS(tw * 0.68, 0.06, 6, 18), std('#e02a3a', { e: '#ff4a5a', ei: 0.6, r: 0.5 })); rib.rotation.x = Math.PI / 2; rib.position.set(tx, th * 0.55, tz); addEl(rib);
+    }
+    arch(0, -4.8, 4.4, 3.0, { color: '#dceeff', accent: '#ff4a5a', r: 0.16, glowC: '#ffb7c8' });
+    for (const s of [-1, 1]) { sph(0.26, '#e02a3a', s * 0.55, 4.05, -4.7, { e: '#ff4a5a', ei: 0.6, r: 0.5, flat: true }); sph(0.2, '#e02a3a', s * 0.78, 3.95, -4.7, { e: '#ff4a5a', ei: 0.6, r: 0.5, flat: true }); sph(0.16, '#ffd0d8', s * 0.55, 4.05, -4.6, { e: '#ffd0d8', ei: 0.6, r: 0.5 }); }
+    pines([[-3.0, -3.4, 3.4], [-3.7, -5.2, 3.8], [3.05, -3.5, 3.5], [3.75, -5.4, 3.9], [-2.2, -6.2, 3.1], [2.3, -6.3, 3.2]], { leaf: '#1d6a58', leaf2: '#124a40', snowCap: true, lights: ['#ff4a4a', '#ffe27a', '#5ee0ff', '#ffffff'] });
+    reindeer(-2.15, 0, -2.1, 0.72, '#8a5a3a', 0.4); reindeer(2.2, 0, -2.25, 0.68, '#7a4a2a', -0.4);
+    giftBox(-2.7, -1.4, 0.42, '#e02a3a', '#ffe27a'); giftBox(2.65, -1.5, 0.44, '#5ee0ff', '#ffffff');
+    crystals([[-3.3, 0.5, -1.9, 0.8, '#dff6ff'], [3.3, 0.52, -2.0, 0.85, '#cfefff'], [-2.4, 0.32, -3.3, 0.55, '#bff0ff'], [2.45, 0.34, -3.4, 0.58, '#e0f0ff']]);
+    beams({ colors: ['#6ac8ff', '#ffd0dc', '#ff4a5a'], count: 4, opacity: 0.11, top: 6.4, z: -2.8 });
+    P_FALL('snow', ['#ffffff', '#dff2ff', '#bfe0ff'], { count: 190, size: 0.18, area: [-3.8, 3.8, 0.2, 6.6, -4.4, 2.6], vMin: 0.3, vMax: 0.85, sway: 0.5 });
+    P_FLOAT('glow', ['#ffffff', '#bfe0ff', '#ffd0dc'], { count: 36, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.8, 5.4, -4, 1.6], sway: 0.7, twinkle: true });
+    fx = fireworks({ colors: ['#6ac8ff', '#ff4a5a', '#ffffff', '#ffd0dc'], style: 'star', every: 12 });
+  } else if (id.startsWith('au06-platform')) {
+    // ── Sàn đứng Audition 3D (au06.online): model GLB thật được trang stage tải & đặt làm mặt sàn; đây là sân khấu + hiệu ứng quanh bệ ──
+    setSky({ top: '#08061c', mid: '#1a0c3e', bot: '#33146a', horizon: '#6a2aa0', ground: '#0c0820', glow: C, glowY: 2.6, glowR: 1.15, glowA: 0.6, stars: 150, sun: { x: 0, y: 3.7, r: 1.3, color: A }, stripes: { color: '#1a0c3e', alpha: 0.88, fromY: 2.9 } });
+    addFloor({ hideDisc: true, ground: 'grid', scroll: 1.3, groundBright: '#6a5a9a' });
+    for (const [rr, cc, op] of [[2.78, C, 0.9], [2.93, A, 0.6], [3.08, C, 0.35]]) {
+      const ring = new THREE.Mesh(track(new THREE.RingGeometry(rr, rr + 0.075, 88)), track(new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
+    }
+    beams({ colors: [C, A, '#ffffff'], count: 6, opacity: 0.17, top: 6.4, z: -2.4, speed: 0.4 });
+    equalizer({ count: 16, x0: -3.2, x1: 3.2, z: -5.0, colors: [C, A, '#ffe27a'], maxH: 1.7 });
+    speaker(-2.5, -1.8, 2.3, C); speaker(2.5, -1.8, 2.3, A);
+    crowd({ count: 14, colors: [C, A, '#49e5ff'] });
+    P_RISE('spark', [C, A, '#ffffff', '#ffe27a'], { count: 80, size: 0.2, blending: THREE.AdditiveBlending, area: [-3.6, 3.6, 0.1, 6.2, -4.2, 1.8], vMin: 0.25, vMax: 0.8, sway: 0.35 });
+    P_FLOAT('glow', [C, A, '#ffffff'], { count: 36, size: 0.22, opacity: 0.55, blending: THREE.AdditiveBlending, area: [-3.4, 3.4, 0.8, 5.2, -4, 1.5], sway: 0.7, twinkle: true });
+    fx = fireworks({ colors: [C, A, '#ffe27a', '#ffffff'], style: 'star', every: 8 });
   } else {
     // sàn lạ chưa có công thức riêng → cảnh neon tổng quát theo màu sân
     setSky({ top: '#0c0824', mid: '#1e1248', bot: '#3a1e6a', horizon: '#6a3a9a', ground: '#120c2a', glow: C, glowY: 2.6, glowR: 1.1, glowA: 0.55, stars: 140 });

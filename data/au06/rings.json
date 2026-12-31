@@ -1,0 +1,98 @@
+[
+ {
+  "id": "anhdao",
+  "nameVi": "Anh Đào",
+  "nameEn": "Sakura",
+  "descVi": "Vòng hoa anh đào xoay dưới chân, sóng hồng lan ra",
+  "descEn": "Spinning cherry blossoms with a soft pink pulse wave",
+  "nameZh": "樱花",
+  "descZh": "樱花在脚下旋转，粉色光波向外扩散",
+  "primary": "#ff7eb6",
+  "secondary": "#ffd6e8",
+  "glow": "#ff4fa3"
+ },
+ {
+  "id": "traitim",
+  "nameVi": "Trái Tim",
+  "nameEn": "Hearts",
+  "descVi": "Vòng tim đỏ xoay, sóng tím hồng lan nhanh",
+  "descEn": "Spinning ruby hearts with a radiant pink wave",
+  "nameZh": "爱心",
+  "descZh": "红色爱心旋转，粉紫色光波快速扩散",
+  "primary": "#ff3b6b",
+  "secondary": "#ffc2d4",
+  "glow": "#ff2e63"
+ },
+ {
+  "id": "canhbuom",
+  "nameVi": "Cánh Bướm",
+  "nameEn": "Butterflies",
+  "descVi": "Vòng bướm tím xanh xen sao lấp lánh",
+  "descEn": "Violet-blue butterflies alternating with sparkling stars",
+  "nameZh": "蝴蝶",
+  "descZh": "蓝紫色蝴蝶与闪亮星星交错",
+  "primary": "#a855f7",
+  "secondary": "#e9d5ff",
+  "glow": "#7c3aed"
+ },
+ {
+  "id": "comayman",
+  "nameVi": "Cỏ May Mắn",
+  "nameEn": "Lucky Clover",
+  "descVi": "Vòng cỏ bốn lá xen đồng xu vàng",
+  "descEn": "Four-leaf clovers alternating with golden star coins",
+  "nameZh": "幸运草",
+  "descZh": "四叶草与金色星币交错",
+  "primary": "#22c55e",
+  "secondary": "#fde047",
+  "glow": "#16a34a"
+ },
+ {
+  "id": "banggia",
+  "nameVi": "Băng Giá",
+  "nameEn": "Frost",
+  "descVi": "Vòng bông tuyết pha lê xoay lạnh lấp lánh",
+  "descEn": "Rotating crystal snowflakes with icy diamond sparks",
+  "nameZh": "冰霜",
+  "descZh": "旋转的水晶雪花，冰晶闪烁",
+  "primary": "#38bdf8",
+  "secondary": "#e0f7ff",
+  "glow": "#0ea5e9"
+ },
+ {
+  "id": "nganha",
+  "nameVi": "Ngân Hà",
+  "nameEn": "Galaxy",
+  "descVi": "Vòng trăng khuyết tinh vân xen sao băng",
+  "descEn": "Nebula crescent moons with twinkling four-point stars",
+  "nameZh": "银河",
+  "descZh": "星云弯月与闪烁流星交错",
+  "primary": "#818cf8",
+  "secondary": "#f472b6",
+  "glow": "#6366f1"
+ },
+ {
+  "id": "hoanggia",
+  "nameVi": "Hoàng Gia",
+  "nameEn": "Royal",
+  "descVi": "Vòng vương miện vàng xen kim cương quý tộc",
+  "descEn": "Golden crowns alternating with faceted royal gems",
+  "nameZh": "皇家",
+  "descZh": "金色皇冠与贵族宝石交错",
+  "primary": "#f59e0b",
+  "secondary": "#fef08a",
+  "glow": "#eab308"
+ },
+ {
+  "id": "phuonglua",
+  "nameVi": "Lửa Phượng",
+  "nameEn": "Phoenix",
+  "descVi": "Vòng lông vũ phượng hoàng rực cháy",
+  "descEn": "Blazing phoenix flame feathers and golden embers",
+  "nameZh": "凤凰火焰",
+  "descZh": "燃烧的凤凰羽毛与金色火星",
+  "primary": "#ff6b1a",
+  "secondary": "#fde047",
+  "glow": "#ea580c"
+ }
+]

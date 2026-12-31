@@ -1,0 +1,200 @@
+[
+ {
+  "id": "saltJar",
+  "name": {
+   "vi": "Hũ muối pha lê",
+   "en": "Crystal salt jar",
+   "zh": "水晶盐罐"
+  },
+  "owners": [
+   "Salty🧂",
+   "👻Gia Bảo👻"
+  ]
+ },
+ {
+  "id": "tetBlossom",
+  "name": {
+   "vi": "Mai đào ngày Tết",
+   "en": "Tết blossoms",
+   "zh": "新春梅桃花"
+  },
+  "owners": [
+   "⚜️❥𝜥𝑒𝒎❥⚜️",
+   "👻Gia Bảo👻"
+  ]
+ },
+ {
+  "id": "storm",
+  "name": {
+   "vi": "Phong linh ngọc lục",
+   "en": "Emerald storm",
+   "zh": "翡翠风灵"
+  },
+  "owners": [
+   "Gió",
+   "ʚ. Lin .ɞ"
+  ]
+ },
+ {
+  "id": "cherry",
+  "name": {
+   "vi": "Cherry đỏ",
+   "en": "Red cherries",
+   "zh": "红樱桃"
+  },
+  "owners": [
+   "Çherry ❤️",
+   "PTL"
+  ]
+ },
+ {
+  "id": "dolphin",
+  "name": {
+   "vi": "Cá heo cỏ bốn lá",
+   "en": "Clover dolphin",
+   "zh": "四叶草海豚"
+  },
+  "owners": [
+   "nh"
+  ]
+ },
+ {
+  "id": "ghost",
+  "name": {
+   "vi": "Bóng ma hoàng kim",
+   "en": "Golden ghosts",
+   "zh": "金色小幽灵"
+  },
+  "owners": [
+   "👻Gia Bảo👻",
+   "Salty🧂"
+  ]
+ },
+ {
+  "id": "violetDog",
+  "name": {
+   "vi": "Chó con cánh tím",
+   "en": "Violet winged pup",
+   "zh": "紫翼小狗"
+  },
+  "owners": [
+   "Vịnh Luxury"
+  ]
+ },
+ {
+  "id": "violetDragon",
+  "name": {
+   "vi": "Rồng con cánh tím",
+   "en": "Violet winged dragon",
+   "zh": "紫翼小龙"
+  },
+  "owners": [
+   "💋uyển nhu🫦"
+  ]
+ },
+ {
+  "id": "jadeDog",
+  "name": {
+   "vi": "Chó con cánh ngọc",
+   "en": "Jade winged pup",
+   "zh": "翠翼小狗"
+  },
+  "owners": [
+   "Vịnh Luxury"
+  ]
+ },
+ {
+  "id": "jadeTiger",
+  "name": {
+   "vi": "Hổ con cánh ngọc",
+   "en": "Jade winged tiger",
+   "zh": "翠翼小虎"
+  },
+  "owners": [
+   "gương vỡ chưa kịp lành ❤️"
+  ]
+ },
+ {
+  "id": "shiba",
+  "name": {
+   "vi": "Shiba trái tim",
+   "en": "Shiba hearts",
+   "zh": "爱心柴犬"
+  },
+  "owners": [
+   "𝟏𝟏.𝐚𝐦",
+   "ʚ. Lin .ɞ"
+  ]
+ },
+ {
+  "id": "dino",
+  "name": {
+   "vi": "Khủng long cam",
+   "en": "Orange dinosaur",
+   "zh": "橙色小恐龙"
+  },
+  "owners": [
+   "Astralia",
+   "imus."
+  ]
+ },
+ {
+  "id": "crystal",
+  "name": {
+   "vi": "Nơ pha lê",
+   "en": "Crystal bow",
+   "zh": "水晶蝴蝶结"
+  },
+  "owners": [
+   "Gojo Satoru",
+   "Tấm"
+  ]
+ },
+ {
+  "id": "butterfly",
+  "name": {
+   "vi": "Bướm xanh tím",
+   "en": "Blue butterfly",
+   "zh": "蓝紫蝴蝶"
+  },
+  "owners": [
+   "⚜️❥𝜥𝑒𝒎❥⚜️",
+   "Tus hlub"
+  ]
+ },
+ {
+  "id": "frost",
+  "name": {
+   "vi": "Băng tuyết",
+   "en": "Frost",
+   "zh": "冰雪"
+  },
+  "owners": [
+   "Salty🧂",
+   "👻Gia Bảo👻"
+  ]
+ },
+ {
+  "id": "clover",
+  "name": {
+   "vi": "Cỏ bốn lá",
+   "en": "Four-leaf clover",
+   "zh": "四叶草"
+  },
+  "owners": [
+   "Gấu đỏ"
+  ]
+ },
+ {
+  "id": "kitty",
+  "name": {
+   "vi": "Mèo hồng",
+   "en": "Pink kitty",
+   "zh": "粉色小猫"
+  },
+  "owners": [
+   "Funny",
+   "Pii"
+  ]
+ }
+]

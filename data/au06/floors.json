@@ -1,0 +1,100 @@
+[
+ {
+  "id": "atlantis",
+  "isNew": true,
+  "name": {
+   "vi": "Atlantis dưới đáy biển",
+   "en": "Atlantis under the sea",
+   "zh": "海底亚特兰蒂斯"
+  },
+  "text": {
+   "vi": "Nhảy trước cung điện Atlantis giữa cơn bão biển: thần Poseidon khổng lồ giơ đinh ba gọi sét đánh xuống quanh sàn, trời xoáy mây, sứa, cá heo, cá đuối, rùa và cá voi phát sáng bơi quanh, cây pha lê, sóng ánh sáng lan theo nhạc.",
+   "en": "Dance before the palace of Atlantis in a storm at sea: a giant Poseidon raises his trident and calls lightning down all around the floor, clouds whirl overhead, glowing jellyfish, dolphins, mantas, turtles and whales swim around you, with crystal trees and light rippling to the music.",
+   "zh": "在海上风暴中的亚特兰蒂斯宫殿前起舞：巨大的海神波塞冬高举三叉戟，召唤闪电劈落在舞台四周，天空云涡翻涌，发光的水母、海豚、蝠鲼、海龟和鲸鱼在身边遨游，还有水晶树与随音乐荡漾的光波。"
+  }
+ },
+ {
+  "id": "west",
+  "isNew": true,
+  "name": {
+   "vi": "Cowboy hoàng hôn",
+   "en": "Cowboy sundown",
+   "zh": "西部牛仔黄昏"
+  },
+  "text": {
+   "vi": "Nhảy trên cát sa mạc dưới trời hoàng hôn đỏ rực, mặt trời vàng khổng lồ: quán saloon lớn sáng đèn ngay sau lưng, bụi cát bay dưới chân, tàu hỏa chạy vòng, ngựa, xương rồng, mũ cao bồi bay lên trời.",
+   "en": "Dance on desert sand under a blazing red sunset with a giant golden sun: a grand lit saloon right behind you, dust blowing at your feet, a steam train running round, horses, cacti and cowboy hats in the air.",
+   "zh": "在火红的晚霞与巨大的金色落日下，于沙漠的沙地上起舞：身后是灯火通明的大酒馆，脚下沙尘飞扬，蒸汽火车绕场奔驰，还有骏马、仙人掌和满天飞舞的牛仔帽。"
+  }
+ },
+ {
+  "id": "tetpond",
+  "seasonal": true,
+  "name": {
+   "vi": "Hồ sen hoa đăng",
+   "en": "Lotus lantern pond",
+   "zh": "莲花灯池"
+  },
+  "text": {
+   "vi": "Nhảy trên mặt hồ sen đêm giao thừa: hoa đăng trôi quanh chân, cổng Tết, mai đào nở rộ, pháo hoa, bục đài sen.",
+   "en": "Dance on a lotus pond on New Year’s Eve: lanterns drifting round your feet, a Tết gate, blossoms, fireworks and a lotus podium.",
+   "zh": "除夕夜在莲花池上起舞：花灯绕脚漂流，新春牌楼、梅桃盛开、烟花绽放，还有莲花舞台。"
+  }
+ },
+ {
+  "id": "tettown",
+  "seasonal": true,
+  "name": {
+   "vi": "Giao thừa ấm",
+   "en": "Warm New Year’s Eve",
+   "zh": "温馨除夕"
+  },
+  "text": {
+   "vi": "Phố cổ đèn lồng bên ao nước ngọc lục trong khu vườn đêm: tre, đá rêu, đom đóm, lì xì rơi.",
+   "en": "An old town with lanterns by a jade green pond in a night garden: bamboo, mossy stones, fireflies and falling lucky envelopes.",
+   "zh": "夜色庭院中的翡翠池塘与灯笼古街：翠竹、青苔石、萤火虫，还有飘落的红包。"
+  }
+ },
+ {
+  "id": "noel3",
+  "seasonal": true,
+  "name": {
+   "vi": "Lâu đài băng Giáng Sinh",
+   "en": "Christmas ice castle",
+   "zh": "圣诞冰雪城堡"
+  },
+  "text": {
+   "vi": "Sàn băng dưới cực quang: cây thông lớn, lâu đài băng, nhà gỗ, ông già Noel và xe trượt bay ngang trời.",
+   "en": "An ice floor under the northern lights: a big Christmas tree, an ice castle, log cabins, Santa and a sleigh crossing the sky.",
+   "zh": "极光下的冰面舞台：巨型圣诞树、冰雪城堡、木屋、圣诞老人，还有划过夜空的雪橇。"
+  }
+ },
+ {
+  "id": "noel2",
+  "seasonal": true,
+  "name": {
+   "vi": "Hội chợ Giáng Sinh",
+   "en": "Christmas fair",
+   "zh": "圣诞集市"
+  },
+  "text": {
+   "vi": "Vòng quay khổng lồ, vòng xoay ngựa gỗ và pháo hoa quanh sàn băng bông tuyết phát sáng.",
+   "en": "A ferris wheel, a carousel and fireworks round a glowing snowflake ice floor.",
+   "zh": "摩天轮、旋转木马和烟花环绕着发光的雪花冰面。"
+  }
+ },
+ {
+  "id": "noel",
+  "seasonal": true,
+  "name": {
+   "vi": "Cung điện mùa đông",
+   "en": "Winter palace",
+   "zh": "冬日宫殿"
+  },
+  "text": {
+   "vi": "Cung điện băng trang trí ruy băng đỏ, tuần lộc và hàng thông, sàn băng vân sáng xanh.",
+   "en": "An ice palace dressed with red ribbons, reindeer and Christmas trees over a glowing blue ice floor.",
+   "zh": "挂满红丝带的冰雪宫殿、驯鹿与圣诞树，脚下是泛着蓝光的冰面。"
+  }
+ }
+]

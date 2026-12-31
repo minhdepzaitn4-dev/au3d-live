@@ -274,10 +274,47 @@ const engine = (() => {
   function setCamera(mode) { camMode = ['auto', 'full', 'face', 'back'].includes(mode) ? mode : 'auto'; }
   // Thế giới 3D của sàn (mỗi sàn trong /stages.json là 1 cảnh Three.js thủ tục có hiệu ứng riêng)
   let world = null, worldDef = null, pendingScene = null;
+  // ── Sàn đứng Audition 3D (clone từ au06.online): tải model GLB thật và đặt làm mặt sàn thay cho đĩa sàn ──
+  const platformLoader = new GLTFLoader();
+  const platformCache = new Map();
+  let platformObj = null, platformSeq = 0;
+  function clearPlatform() {
+    platformSeq++;
+    if (platformObj) { try { scene.remove(platformObj); } catch { /* ignore */ } platformObj = null; }
+  }
+  function loadPlatform(def) {
+    clearPlatform();
+    if (!def?.glb || !ok) return;
+    const seq = platformSeq, url = def.glb;
+    const apply = (gltf) => {
+      if (seq !== platformSeq || !ok) return;
+      const src = gltf?.scene || gltf?.scenes?.[0]; if (!src) return;
+      const obj = src.clone(true);
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const span = Math.max(size.x, size.z, 0.001);
+      const sxz = 5.5 / span;              // đường kính bệ ≈ 5.5 cho vừa vòng sàn (bán kính 2.75)
+      const sy = sxz * 0.16;              // hạ thấp chiều cao bệ (mặt trên hơi vênh như mâm Audition) để không bị mặt đất che
+      obj.scale.set(sxz, sy, sxz);
+      obj.position.set(-(box.min.x + box.max.x) * 0.5 * sxz, 0.045 - box.max.y * sy, -(box.min.z + box.max.z) * 0.5 * sxz);
+      obj.traverse(u => {
+        if (!u.isMesh) return;
+        u.castShadow = false; u.receiveShadow = true; u.frustumCulled = false;
+        try { u.material = Array.isArray(u.material) ? u.material.map(m => { const c = m.clone(); c.side = THREE.DoubleSide; c.needsUpdate = true; return c; }) : (() => { const c = u.material.clone(); c.side = THREE.DoubleSide; c.needsUpdate = true; return c; })(); } catch { /* ignore */ }
+      });
+      const wrap = new THREE.Group(); wrap.add(obj); scene.add(wrap);
+      platformObj = wrap;
+      try { const wb = new THREE.Box3().setFromObject(wrap); window.__platformDebug = { url, size: [+size.x.toFixed(2), +size.y.toFixed(2), +size.z.toFixed(2)], s: +sxz.toFixed(2), world: { min: wb.min.toArray().map(v => +v.toFixed(2)), max: wb.max.toArray().map(v => +v.toFixed(2)) } }; } catch { /* ignore */ }
+    };
+    if (platformCache.has(url)) { apply(platformCache.get(url)); return; }
+    platformLoader.load(url, (gltf) => { platformCache.set(url, gltf); apply(gltf); }, undefined, (err) => { console.warn('[stage3d] không tải được sàn đứng', url, err?.message || err); });
+  }
   function setScene(def) {
     def = def || { id: 'mix', name: 'Sàn mix AU3D', color: '#ff4fa3', accent: '#7b5cff' };
     if (!ok) { pendingScene = def; return; }
     if (worldDef && worldDef.id === def.id && world) return;
+    clearPlatform();
     try { world?.dispose?.(); } catch { /* ignore */ }
     if (world?.group) { try { scene.remove(world.group); } catch { /* ignore */ } }
     world = null; worldDef = def;
@@ -287,6 +324,7 @@ const engine = (() => {
       scene.background = new THREE.Color(world.bg || '#0a0618');
       scene.fog = new THREE.Fog(world.fog || '#0a0618', 13, 40);
     } catch (err) { console.warn('[stage3d] dựng cảnh sàn lỗi', err); world = null; }
+    if (def.glb) loadPlatform(def);
   }
 
   // ══════════════ NHẠC NỀN (kho nhạc trong máy / beat synth / DANH SÁCH YouTube / link trực tiếp) ══════════════

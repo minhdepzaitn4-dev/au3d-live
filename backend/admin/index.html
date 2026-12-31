@@ -283,7 +283,7 @@
 
           <div class="sec-title">🎛 Điều khiển màn hình</div>
           <div class="grid cols-3">
-            <label class="f">Sàn diễn 3D <small>(cảnh 3D thật + hiệu ứng theo nhạc: sàn mix + 31 sân Party)</small><select id="ls-scene"></select></label>
+            <label class="f">Sàn diễn 3D <small>(sàn mix + 31 sân Party au3d.live + 7 sàn Party / 6 Party FX / 172 sàn đứng Audition 3D clone từ au06.online)</small><select id="ls-scene"></select></label>
             <label class="f">Góc quay camera <small>(kiểu web: full / face / back)</small><select id="ls-camera">
               <option value="auto">🎬 Tự động: toàn cảnh → cận mặt → toàn cảnh → góc cánh</option>
               <option value="full">Toàn cảnh sàn (full)</option>
@@ -693,15 +693,22 @@
     const sel = $('ls-scene'); if (!sel) return;
     const cur = sel.value || live?.settings?.scene || 'mix';
     sel.innerHTML = '';
-    const mix = STAGES.filter(x => x.kind === 'mix'); const party = STAGES.filter(x => x.kind !== 'mix');
+    const mixSt = STAGES.filter(x => x.kind === 'mix');
+    const au3dParty = STAGES.filter(x => x.kind === 'party' && x.source !== 'au06');
+    const au06Party = STAGES.filter(x => x.kind === 'party' && x.source === 'au06');
+    const au06Fx = STAGES.filter(x => x.kind === 'partyfx' && x.source === 'au06');
+    const au06Plat = STAGES.filter(x => x.kind === 'platform' && x.source === 'au06');
     const addGroup = (label, arr) => {
       if (!arr.length) return;
       const og = document.createElement('optgroup'); og.label = label;
       for (const st of arr) { const o = document.createElement('option'); o.value = st.id; o.textContent = st.name + (st.cmd ? '  ·  ' + st.cmd : ''); og.appendChild(o); }
       sel.appendChild(og);
     };
-    addGroup('Sàn nhảy của web', mix);
-    addGroup('31 sân Party 3D', party);
+    addGroup('Sàn nhảy của web (au3d.live)', mixSt);
+    addGroup('31 sân Party 3D (au3d.live)', au3dParty);
+    addGroup('Sàn Party 3D — au06.online (' + au06Party.length + ')', au06Party);
+    addGroup('Party FX — au06.online (' + au06Fx.length + ')', au06Fx);
+    addGroup('Sàn đứng Audition 3D — au06.online (' + au06Plat.length + ')', au06Plat);
     sel.value = STAGES.some(x => x.id === cur) ? cur : 'mix';
   }
   // ── kho nhạc nền: bài có sẵn trong public/music + bài admin tải lên data/music ──
