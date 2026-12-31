@@ -375,7 +375,10 @@ const engine = (() => {
     special: fxSpecial ? { type: fxSpecial.type, mode: fxSpecial.mode || '', ids: fxSpecial.ids.slice(), leftMs: Math.max(0, Math.round(fxSpecial.until - performance.now())) } : null,
     camOverride: camOverride ? { mode: camOverride.mode, ids: camOverride.ids.slice(), leftMs: Math.max(0, Math.round(camOverride.until - performance.now())) } : null,
     party: partyInfo ? { ...partyInfo, leftMs: Math.max(0, partyInfo.endsAt - Date.now()) } : null,
-    chars: [...chars.values()].map(e => ({ uid: e.info?.uniqueId || '', clip: e.curClip || '', ring: e.ringKey || '', ringOn: !!(e.ring && e.ringKey && e.ringKey !== 'tat'), themed: e.plate?.classList.contains('themed') || false, ready: !!e.ready, gender: e.gender, points: e.info?.points || 0 })),
+    chars: [...chars.values()].map(e => {
+      const rp = e.ring?.group ? e.ring.group.getWorldPosition(new THREE.Vector3()) : null;
+      return { uid: e.info?.uniqueId || '', clip: e.curClip || '', ring: e.ringKey || '', ringOn: !!(e.ring && e.ringKey && e.ringKey !== 'tat'), themed: e.plate?.classList.contains('themed') || false, ready: !!e.ready, gender: e.gender, points: e.info?.points || 0, rootY: +e.root.position.y.toFixed(3), ringY: rp ? +rp.y.toFixed(3) : null, feet: e.footBones?.length || 0, scale: +e.root.scale.x.toFixed(2) };
+    }),
   });
   function ensurePedestal() {
     if (partyPedestal) return partyPedestal;
@@ -1263,7 +1266,14 @@ const engine = (() => {
         }
         const lift = (partyOn && e === hostChar) ? 0.06 : 0;   // đứng trên bục Party
         groundChar(e, hop + lift);
-        if (e.ring) { try { e.ring.update(dt, beatPulse); } catch { /* ignore */ } }
+        if (e.ring) {
+          try {
+            // rig có gốc ở ngang hông → root bị nâng lên ~0.5m; bù lại để vòng chân luôn nằm SÁT MẶT SÀN dưới bàn chân
+            // (không bị trôi lên ngang đầu gối, và không bay theo khi nhân vật nhảy lên)
+            if (e.ring.group) e.ring.group.position.y = (0.018 - e.root.position.y) / (sc || 1);
+            e.ring.update(dt, beatPulse);
+          } catch { /* ignore */ }
+        }
         if (e.faceCtrl) { try { e.faceCtrl.update(dt); } catch { /* ignore */ } }
         if (e.wingCtrl) { try { if (e.wingCtrl.mixer) e.wingCtrl.update(dt, 1); else e.wingCtrl.update(dt, 114, 0.24); } catch { /* ignore */ } }
         for (const p of e.matPulses) { try { p.mat.emissiveIntensity = p.base + Math.sin(et * 2.6 + p.phase) * p.amp; } catch { /* ignore */ } }
