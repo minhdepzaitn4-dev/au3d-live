@@ -31,7 +31,7 @@ const DEFAULT_SETTINGS = {
     youtubeUrl: '',         // (tương thích cũ) link YouTube đầu tiên
     url: '',                // link nhạc trực tiếp (mp3/ogg/m4a…)
     volume: 65,             // 0–100
-    bpm: 128,               // nhịp để bắt beat (60–200)
+    bpm: 140,               // nhịp bài nhạc (60–200) — bài remix mặc định 140 BPM; vũ đạo chạy tốc độ = bpm/120 như Dance Studio của web
     sync: true,             // vũ đạo bám theo nhạc
   },
 };
@@ -54,7 +54,7 @@ export function normalizeMusic(raw, base = DEFAULT_SETTINGS.music) {
   m.enabled = !!m.enabled;
   m.sync = m.sync !== false;
   m.volume = clamp(Math.round(Number(m.volume ?? base.volume) || 0), 0, 100);
-  m.bpm = clamp(Math.round(Number(m.bpm ?? base.bpm) || 128), 60, 200);
+  m.bpm = clamp(Math.round(Number(m.bpm ?? base.bpm) || 140), 60, 200);
   return m;
 }
 

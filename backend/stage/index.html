@@ -223,9 +223,13 @@ async function loadStages() {
 function hexToInt(hex) { const h = String(hex || '').replace('#', ''); return /^[0-9a-f]{6}$/i.test(h) ? parseInt(h, 16) : 0xff4fa3; }
 function lightenHex(hex, t = 0.55) { const n = hexToInt(hex); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const f = (c) => Math.round(c + (255 - c) * t); return '#' + [f(r), f(g), f(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const SLOT_ORDER = ['set', 'top', 'pants', 'hair', 'shoes', 'face', 'wing', 'acc_hand', 'acc_hair', 'guitar', 'pet', 'dj', 'ring', 'platform', 'ride'];
-// Vũ đạo đồng bộ: mọi nhân vật nhảy CÙNG một điệu, cùng nhịp (đạo diễn theo đồng hồ chung), hết 24 giây đổi điệu cho cả sàn
-const DANCE_SEQ = ['ClubGroove_W06', 'LISA_Lalisa_01', 'AESPA_NextLevel_01', 'BLACKPINK_Fire_01', 'ITZY_Wannabe_01', 'ClubGroove_M01'];
-const ROUTINE_SEC = 24;
+// Vũ đạo đồng bộ: mọi nhân vật nhảy CÙNG một điệu, cùng nhịp (đạo diễn theo đồng hồ chung).
+// TẤT CẢ điệu nhảy có trong studio_poses.glb của au3d.live (7 điệu) — lần lượt từng điệu,
+// tốc độ chuẩn theo BPM bài nhạc giống Dance Studio của web: clip gốc 120 BPM, tốc độ = BPM/120.
+const DANCE_SEQ = ['ClubGroove_W06', 'LISA_Lalisa_01', 'AESPA_NextLevel_01', 'BLACKPINK_Fire_01', 'ITZY_Wannabe_01', 'ClubGroove_M01', 'd_djmotion'];
+const DANCE_REF_BPM = 120;   // clip trong studio_poses.glb được làm cho nhịp 120 BPM (4s = 8 phách)
+const DANCE_LOOPS = 2;       // mỗi điệu nhảy 2 vòng rồi đổi sang điệu kế (hết 7 điệu quay lại điệu đầu)
+const DANCE_FADE = 0.18;     // giây trộn mượt khi đổi điệu (giống crossFadeTo 0.18s của Dance Studio)
 
 // ───────────────────────── trạng thái chung ─────────────────────────
 let state = null;
@@ -250,7 +254,18 @@ const engine = (() => {
   const chars = new Map();
   const v3 = new THREE.Vector3();
   const clock = new THREE.Clock();
-  let danceT = 0, routineNames = [], routineClips = {};
+  let danceT = 0, routineNames = [], routineClips = {}, routinePlan = [], routineTotalBeats = 1;
+  // Lịch vũ đạo: mỗi điệu 1 slot = DANCE_LOOPS vòng; thời gian clip trôi 0.5s mỗi phách nhạc (120 BPM gốc)
+  function routineAt(beat) {
+    if (!routinePlan.length) return null;
+    let b = ((beat % routineTotalBeats) + routineTotalBeats) % routineTotalBeats;
+    for (let i = 0; i < routinePlan.length; i++) {
+      const r = routinePlan[i];
+      if (b < r.beats) return { idx: i, name: r.name, dur: r.dur, clipTime: (b * 60 / DANCE_REF_BPM) % r.dur, localBeat: b, slotBeats: r.beats };
+      b -= r.beats;
+    }
+    return null;
+  }
   const refs = { stars: null, starMat: null, floorGlowMat: null };
   // Góc quay camera kiểu web (mix.js): full (toàn thân) / face (cận mặt) / back (góc cánh) + auto đổi góc theo nhịp
   let camMode = 'auto', camEff = 'full', orderIds = [];
@@ -280,7 +295,7 @@ const engine = (() => {
     const gate = $('music-gate');
     const badge = $('music-badge');
     const badgeTxt = $('music-badge-txt');
-    let cfg = { enabled: false, source: 'off', track: '/music/nhac-remix-tiktok-2027.mp3', youtubeUrl: '', youtubeUrls: [], url: '', volume: 65, bpm: 128, sync: true };
+    let cfg = { enabled: false, source: 'off', track: '/music/nhac-remix-tiktok-2027.mp3', youtubeUrl: '', youtubeUrls: [], url: '', volume: 65, bpm: 140, sync: true };
     let sig = '';
     let mode = 'none';           // none | synth | audio | yt
     let ctx = null, synthGain = null, synthTimer = 0, synthStart = 0, nextBeat = 0, beatIdx = 0;
@@ -313,7 +328,7 @@ const engine = (() => {
       badge.classList.toggle('hidden', !on || mode === 'yt' && !ytReady);
       if (!on) return;
       let name = '';
-      if (cfg.source === 'builtin') name = cfg.track === 'zither' ? 'Homeland Zither' : ('AU3D Beat · ' + (cfg.bpm || 128) + ' BPM');
+      if (cfg.source === 'builtin') name = cfg.track === 'zither' ? 'Homeland Zither' : ('AU3D Beat · ' + (cfg.bpm || 140) + ' BPM');
       else if (cfg.source === 'file') name = trackName(cfg.track);
       else if (cfg.source === 'youtube') name = 'YouTube' + (ytIds.length > 1 ? ' ' + (ytIdx + 1) + '/' + ytIds.length : '') + ' · ' + (ytId || 'video');
       else if (cfg.source === 'url') { try { name = 'Nhạc: ' + decodeURIComponent((cfg.url.split('/').pop() || '').split('?')[0]).slice(0, 30); } catch { name = 'Nhạc ngoài'; } }
@@ -336,7 +351,7 @@ const engine = (() => {
       _noise = b; return b;
     }
     function schedBeat(t, idx) {
-      const c = ctx; const step = idx % 16, beat = idx % 4, spb = 60 / (cfg.bpm || 128);
+      const c = ctx; const step = idx % 16, beat = idx % 4, spb = 60 / (cfg.bpm || 140);
       // kick mỗi phách
       { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24); o.connect(g); g.connect(synthGain); o.start(t); o.stop(t + 0.26); }
       // hi-hat ở nhịp lẻ (8th)
@@ -369,7 +384,7 @@ const engine = (() => {
       const pump = () => {
         if (!ctx || !synthGain) return;
         const now = ctx.currentTime;
-        while (nextBeat < now + 0.18) { try { schedBeat(nextBeat, beatIdx); } catch { /* ignore */ } nextBeat += (60 / (cfg.bpm || 128)) / 4; beatIdx++; }
+        while (nextBeat < now + 0.18) { try { schedBeat(nextBeat, beatIdx); } catch { /* ignore */ } nextBeat += (60 / (cfg.bpm || 140)) / 4; beatIdx++; }
       };
       pump();
       synthTimer = setInterval(pump, 55);
@@ -666,6 +681,12 @@ const engine = (() => {
     routineNames = [];
     for (const n of DANCE_SEQ) { const c = clipsAll.find(x => (x.name || '').toLowerCase() === n.toLowerCase()); if (c) { routineNames.push(c.name); routineClips[c.name] = prepClip(c); } }
     if (!routineNames.length && clipsAll.length) { for (const c of clipsAll.slice(-4)) { routineNames.push(c.name); routineClips[c.name] = prepClip(c); } }
+    // lịch phát: mỗi điệu giữ DANCE_LOOPS vòng — số phách = thời lượng clip × (120/60) × số vòng (làm tròn phách)
+    routinePlan = routineNames.map((n) => {
+      const d = routineClips[n]?.duration || 4;
+      return { name: n, dur: d, beats: Math.max(4, Math.round(d * (DANCE_REF_BPM / 60) * DANCE_LOOPS)) };
+    });
+    routineTotalBeats = routinePlan.reduce((s, r) => s + r.beats, 0) || 1;
     loaded = true;
     $('boot-note').classList.add('hidden');
     requestAnimationFrame(tick);
@@ -695,7 +716,7 @@ const engine = (() => {
   function createEntry(info) {
     const e = {
       id: info.id, info, sig: '', root: new THREE.Group(), parts: {}, partOid: {}, bones: {}, mixer: null, gender: info.gender === 'male' ? 'male' : 'female',
-      action: null, curClip: '', faceCtrl: null, wingCtrl: null, matPulses: [], footBones: [], bindSpineInv: null, tPoseFootY: 0.06, soleThickness: 0.072,
+      action: null, prevAction: null, fadeT: 0, curClip: '', faceCtrl: null, wingCtrl: null, matPulses: [], footBones: [], bindSpineInv: null, tPoseFootY: 0.06, soleThickness: 0.072,
       tx: 0, tz: 0.35, ry: 0, popT: 0, hopT: 0, hopDur: 0.6, hopH: 0.16, ready: false, readyResolve: null, plateLift: 0.24, sizeK: 1,
     };
     e.root.position.set(0, 0, 0.6);
@@ -729,8 +750,17 @@ const engine = (() => {
   function setRoutineAction(e, clipName) {
     const clip = routineClips[clipName]; if (!clip || !e.mixer) return;
     const a = e.mixer.clipAction(clip);
+    const prev = e.action;
     a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; a.play();
-    e.action = a; e.curClip = clipName; e.clipDur = clip.duration || 10;
+    if (prev && prev !== a) {
+      try { prev.stopFading?.(); prev.stopWarping?.(); } catch { /* ignore */ }
+      prev.setEffectiveWeight(1);
+      e.prevAction = prev; e.fadeT = DANCE_FADE;
+      a.setEffectiveWeight(0);
+    } else {
+      e.prevAction = null; e.fadeT = 0; a.setEffectiveWeight(1);
+    }
+    e.action = a; e.curClip = clipName; e.clipDur = clip.duration || 4;
   }
 
   function removePart(e, slot) {
@@ -844,15 +874,11 @@ const engine = (() => {
     try { mp = Music.position(); } catch { /* ignore */ }
     const musicSync = !!(mp.playing && mp.pos !== null && Music.cfg.sync !== false);
     if (musicSync) danceT = mp.pos; else danceT += dt;
-    const bpmNow = clamp(Number(Music.cfg.bpm) || 128, 60, 200);
+    const bpmNow = clamp(Number(Music.cfg.bpm) || 140, 60, 200);
     const beat = danceT * bpmNow / 60;          // số phách kể từ đầu (theo nhạc nếu có)
-    const ROUTINE_BEATS = 64;                    // 16 ô nhịp 4/4 → đổi điệu sau 64 phách (30s ở 128 BPM)
-    let rName = '', tIn = 0;
-    if (routineNames.length) {
-      const idx = Math.floor(beat / ROUTINE_BEATS) % routineNames.length;
-      rName = routineNames[idx];
-      tIn = (beat % ROUTINE_BEATS) * 60 / bpmNow;
-    }
+    // Lịch vũ đạo: mọi điệu trong studio_poses.glb (7 điệu) — mỗi điệu 2 vòng, tốc độ clip = BPM/120 (chuẩn Dance Studio của web)
+    const cur = routineAt(beat);
+    const rName = cur ? cur.name : '', tIn = cur ? cur.clipTime : 0;
     const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
 
     // ── góc quay camera kiểu web (full / face / back), chế độ auto tự đổi góc theo nhịp ──
@@ -883,7 +909,7 @@ const engine = (() => {
       const hide = closeUp && focus && e2 !== focus;   // cận mặt / góc cánh: chỉ quay nhân vật CENTER (giống close-up của web)
       if (e2.root.visible === hide) e2.root.visible = !hide;
     }
-    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, tIn, bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)] }; }
+    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, clipSpeed: +(bpmNow / DANCE_REF_BPM).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)] }; }
 
     for (const e of chars.values()) {
       const k = Math.min(1, dt * 5.5);
@@ -900,8 +926,16 @@ const engine = (() => {
         if (rName && e.mixer) {
           if (e.curClip !== rName || !e.action) setRoutineAction(e, rName);
           if (e.action) {
-            const dur = e.clipDur || 10;
-            e.action.time = tIn % dur;   // đặt đúng mốc thời gian chung
+            const dur = e.clipDur || 4;
+            e.action.time = tIn % dur;   // đặt đúng mốc thời gian chung (clip trôi 0.5s mỗi phách nhạc)
+            // trộn mượt 0.18s với điệu trước khi vừa đổi điệu (crossfade kiểu Dance Studio của web)
+            let w = 0;
+            if (e.prevAction) { e.fadeT = Math.max(0, (e.fadeT || 0) - dt); w = DANCE_FADE > 0 ? e.fadeT / DANCE_FADE : 0; }
+            e.action.setEffectiveWeight(e.prevAction ? 1 - w : 1);
+            if (e.prevAction) {
+              e.prevAction.setEffectiveWeight(w);
+              if (e.fadeT <= 0) { try { e.prevAction.stop(); } catch { /* ignore */ } e.prevAction = null; }
+            }
             e.mixer.update(0);           // áp dụng dáng tại mốc đó, không tự cộng thêm thời gian
           }
         }

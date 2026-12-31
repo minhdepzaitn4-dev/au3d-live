@@ -343,7 +343,7 @@
             </div>
             <label class="f" id="ls-mu-url-wrap">Hoặc link nhạc trực tiếp (mp3 / ogg / m4a)<input id="ls-mu-url" maxlength="500" placeholder="https://.../bai-hat.mp3" /></label>
             <div class="grid cols-2">
-              <label class="f">Nhịp BPM (60–200)<input id="ls-mu-bpm" type="number" min="60" max="200" /></label>
+              <label class="f">Nhịp BPM (60–200) — bài remix mặc định ~140<input id="ls-mu-bpm" type="number" min="60" max="200" /></label>
               <label class="f">Âm lượng: <b id="ls-mu-volume-out">65%</b><input id="ls-mu-volume" type="range" min="0" max="100" style="padding:0" /></label>
             </div>
           </div>
@@ -351,6 +351,7 @@
             <label class="chk"><input type="checkbox" id="ls-mu-sync" /> Vũ đạo bám theo nhạc (bắt nhịp)</label>
             <p class="hint">
               • Nhân vật nhảy <b>đồng bộ</b> theo đồng hồ của nhạc (cùng điệu, cùng phách); sàn &amp; đèn nhấp sáng theo từng phách (BPM).<br>
+              • <b>Vũ đạo:</b> dùng đủ <b>7 điệu nhảy</b> trong <code>studio_poses</code> của au3d.live (lần lượt, mỗi điệu 2 vòng, chuyển mượt 0.18s); tốc độ clip = <b>BPM/120</b> giống Phòng Biên đạo của web — nhập đúng BPM bài nhạc (bài mặc định ~140) để nhảy trúng phách.<br>
               • <b>Bài mặc định:</b> <i>Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix)</i> (đã chuẩn hoá âm lượng, 47:44).<br>
               • <b>YouTube:</b> cần video cho phép nhúng; video lỗi / chặn nhúng sẽ <b>tự bỏ qua sang bài kế tiếp</b> trong danh sách; nếu tất cả đều lỗi thì tự chuyển sang beat nội bộ để nhân vật vẫn có nhạc mà nhảy.<br>
               • Trình duyệt thường chặn tự phát: trên màn hình hiện nút <b>“🎵 Bấm để bật nhạc”</b> (OBS Browser tự phát được, không cần bấm).<br>
@@ -755,7 +756,7 @@
     const ytArr = Array.isArray(mu.youtubeUrls) ? mu.youtubeUrls : (mu.youtubeUrl ? [mu.youtubeUrl] : []);
     $('ls-mu-youtube-list').value = ytArr.join('\n');
     $('ls-mu-url').value = mu.url || '';
-    $('ls-mu-bpm').value = mu.bpm || 128;
+    $('ls-mu-bpm').value = mu.bpm || 140;
     $('ls-mu-volume').value = mu.volume ?? 65;
     $('ls-mu-volume-out').textContent = ($('ls-mu-volume').value || 65) + '%';
     $('ls-mu-sync').checked = mu.sync !== false;
@@ -867,7 +868,7 @@
         enabled: $('ls-mu-enabled').checked, source: $('ls-mu-source').value, track: $('ls-mu-track').value,
         youtubeUrls: ($('ls-mu-youtube-list').value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean),
         url: $('ls-mu-url').value.trim(),
-        bpm: Number($('ls-mu-bpm').value) || 128, volume: Number($('ls-mu-volume').value), sync: $('ls-mu-sync').checked,
+        bpm: Number($('ls-mu-bpm').value) || 140, volume: Number($('ls-mu-volume').value), sync: $('ls-mu-sync').checked,
       },
     };
     for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) body[k] = $('ls-' + k).checked;
