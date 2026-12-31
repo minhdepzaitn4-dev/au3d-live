@@ -264,6 +264,8 @@ import { FX_BY_ID } from '/static/fx_catalog.js';
 import { createVipFootRing, RING_STYLES } from '/static/rings.js';
 
 const $ = (id) => document.getElementById(id);
+// ?preview=1: bản xem trước trong Admin — vẫn chạy nhạc (đồng bộ vũ đạo) nhưng TẮT TIẾNG để không bị 2 nguồn nhạc chồng nhau với OBS
+const PREVIEW_MODE = /[?&]preview=1\b/.test(location.search);
 // biểu tượng nhỏ cho 72 motif bảng tên (bt <mã>)
 const MOTIF_ICONS = {
   sakura: '🌸', heart: '💗', snow: '❄️', diamond: '💎', flame: '🔥', lotus: '🪷', star: '⭐', planet: '🪐', crown: '👑', sun: '☀️',
@@ -470,7 +472,7 @@ const engine = (() => {
     const gate = $('music-gate');
     const badge = $('music-badge');
     const badgeTxt = $('music-badge-txt');
-    let cfg = { enabled: false, source: 'off', track: '/music/nhac-remix-tiktok-2027.mp3', youtubeUrl: '', youtubeUrls: [], url: '', volume: 65, bpm: 140, sync: true };
+    let cfg = { enabled: false, source: 'off', track: '/music/nhac-remix-tiktok-2027.mp3', youtubeUrl: '', youtubeUrls: [], url: '', volume: 65, bpm: 140, sync: true, muted: false };
     let sig = '';
     let mode = 'none';           // none | synth | audio | yt
     let ctx = null, synthGain = null, synthTimer = 0, synthStart = 0, nextBeat = 0, beatIdx = 0;
@@ -509,6 +511,7 @@ const engine = (() => {
       else if (cfg.source === 'url') { try { name = 'Nhạc: ' + decodeURIComponent((cfg.url.split('/').pop() || '').split('?')[0]).slice(0, 30); } catch { name = 'Nhạc ngoài'; } }
       const playing = position().playing;
       badge.classList.toggle('paused', !playing);
+      if (cfg.muted) name += ' · 🔇 (xem trước)';
       badgeTxt.innerHTML = `<b>♪</b> ${name}${notice ? ' · <span style="color:#fbbf24;font-weight:600">' + notice + '</span>' : ''}`;
     }
     // ── WebAudio synth "AU3D Beat": kick 4 phách, bass, hi-hat, clap 2-4, arp 16th ──
@@ -554,7 +557,7 @@ const engine = (() => {
     function startSynth() {
       const c = ensureCtx(); if (!c) return false;
       stopSynthOnly();
-      synthGain = c.createGain(); synthGain.gain.value = (cfg.volume / 100) * 0.55; synthGain.connect(c.destination);
+      synthGain = c.createGain(); synthGain.gain.value = cfg.muted ? 0 : (cfg.volume / 100) * 0.55; synthGain.connect(c.destination);
       synthStart = c.currentTime + 0.08; nextBeat = synthStart; beatIdx = 0;
       const pump = () => {
         if (!ctx || !synthGain) return;
@@ -604,7 +607,7 @@ const engine = (() => {
             onReady: (e) => {
               if (mySeq !== ytSeq || mode !== 'yt') return;
               ytReady = true;
-              try { e.target.setVolume(clamp(cfg.volume, 0, 100)); e.target.playVideo(); } catch { /* ignore */ }
+              try { e.target.setVolume(cfg.muted ? 0 : clamp(cfg.volume, 0, 100)); if (typeof e.target.setMuted === 'function') e.target.setMuted(!!cfg.muted); e.target.playVideo(); } catch { /* ignore */ }
               setTimeout(() => { if (mode === 'yt' && mySeq === ytSeq && !(ytState === 1 || ytState === 3)) showGate(true, '🎵 Bấm để bật nhạc YouTube'); }, 1300);
               updateBadge();
             },
@@ -655,6 +658,13 @@ const engine = (() => {
       if (keep !== 'audio') { try { audioEl.pause(); } catch { /* ignore */ } }
       if (keep !== 'yt') { ytSeq++; killYt(); }
     }
+    // áp dụng âm lượng + tắt tiếng (muted: dùng cho bản xem trước trong Admin — vẫn phát & đồng bộ vũ đạo nhưng không ra tiếng)
+    function applyAudioLevel() {
+      const vol = clamp(Number(cfg.volume) || 0, 0, 100) / 100, muted = !!cfg.muted;
+      try { audioEl.muted = muted; audioEl.volume = vol; } catch { /* ignore */ }
+      if (mode === 'synth' && synthGain) { try { synthGain.gain.value = muted ? 0 : vol * 0.55; } catch { /* ignore */ } }
+      if (mode === 'yt' && ytReady) { try { yt.setVolume(muted ? 0 : Math.round(vol * 100)); } catch { /* ignore */ } }
+    }
     function apply(newCfg) {
       const inc = newCfg || {};
       const n = { ...cfg, ...inc };
@@ -665,12 +675,9 @@ const engine = (() => {
       n.youtubeUrls = n.youtubeUrls.map(x => String(x || '').trim()).filter(Boolean);
       const nsig = JSON.stringify([!!n.enabled, n.source, n.track, n.youtubeUrls.join('|'), n.url, n.bpm]);
       const volChanged = Number(n.volume) !== Number(cfg.volume);
+      const mutedChanged = !!n.muted !== !!cfg.muted;
       cfg = n;
-      if (volChanged) {
-        if (mode === 'synth' && synthGain) synthGain.gain.value = (cfg.volume / 100) * 0.55;
-        if (mode === 'audio') audioEl.volume = clamp(cfg.volume / 100, 0, 1);
-        if (mode === 'yt' && ytReady) { try { yt.setVolume(clamp(cfg.volume, 0, 100)); } catch { /* ignore */ } }
-      }
+      if (volChanged || mutedChanged) applyAudioLevel();
       if (nsig === sig && mode !== 'none') { updateBadge(); return; }
       sig = nsig;
       notice = '';
@@ -678,13 +685,13 @@ const engine = (() => {
       if (!cfg.enabled || cfg.source === 'off') return;
       if (cfg.source === 'file') {
         const src = /^\/music\/[\w\-./%]+\.(mp3|ogg|m4a|wav|flac)$/i.test(cfg.track || '') && !/\.\./.test(cfg.track) ? cfg.track : '/music/nhac-remix-tiktok-2027.mp3';
-        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1);
+        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1); audioEl.muted = !!cfg.muted;
         if (audioEl.getAttribute('src') !== src) audioEl.src = src; else { try { audioEl.currentTime = 0; } catch { /* ignore */ } }
         audioEl.play().then(() => { if (mode === 'audio') showGate(false); }).catch(() => { if (mode === 'audio') showGate(true, '🎵 Bấm để bật nhạc'); });
         updateBadge(); return;
       }
       if (cfg.source === 'builtin' && cfg.track === 'zither') {
-        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1);
+        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1); audioEl.muted = !!cfg.muted;
         if (audioEl.getAttribute('src') !== '/music/homeland-zither.mp3') audioEl.src = '/music/homeland-zither.mp3'; else { try { audioEl.currentTime = 0; } catch { /* ignore */ } }
         audioEl.play().then(() => { if (mode === 'audio') showGate(false); }).catch(() => { if (mode === 'audio') showGate(true, '🎵 Bấm để bật nhạc'); });
         updateBadge(); return;
@@ -698,7 +705,7 @@ const engine = (() => {
         updateBadge(); return;
       }
       if (cfg.source === 'url' && /^https?:\/\//i.test(cfg.url || '')) {
-        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1);
+        mode = 'audio'; audioEl.loop = true; audioEl.volume = clamp(cfg.volume / 100, 0, 1); audioEl.muted = !!cfg.muted;
         if (audioEl.getAttribute('src') !== cfg.url) audioEl.src = cfg.url; else { try { audioEl.currentTime = 0; } catch { /* ignore */ } }
         audioEl.play().then(() => { if (mode === 'audio') showGate(false); }).catch(() => { if (mode === 'audio') showGate(true, '🎵 Bấm để bật nhạc'); });
         updateBadge(); return;
@@ -1481,7 +1488,7 @@ function applySettings() {
   if (!state) return;
   const s = state.settings || {};
   applyScene(state.scene || s.scene || 'mix');
-  try { engine.applyMusic(s.music || { enabled: false, source: 'off' }); } catch (err) { console.warn('[music]', err); }
+  try { engine.applyMusic({ ...(s.music || { enabled: false, source: 'off' }), muted: PREVIEW_MODE }); } catch (err) { console.warn('[music]', err); }
   try { engine.setCamera(s.camera || 'auto'); } catch { /* ignore */ }
   // Party 2 phút (server đã đổi state.scene sang sân Party khi party đang mở)
   const party = state.party && Number(state.party.endsAt) > Date.now() ? state.party : null;

@@ -23,7 +23,7 @@ import { Origin } from './lib/origin.mjs';
 import { AssetService } from './lib/assets.mjs';
 import { Auth } from './lib/auth.mjs';
 import { FxStore } from './lib/fx.mjs';
-import { LiveEngine } from './lib/live.mjs';
+import { LiveEngine, GIFT_GUIDE } from './lib/live.mjs';
 import { unzip } from './lib/unzip.mjs';
 import { encryptEnvelope } from './lib/crypto-au3d.mjs';
 import { EMPTY_GLB, TRANSPARENT_PNG } from './lib/fallback.mjs';
@@ -708,6 +708,11 @@ async function handleApi(req, res, url) {
     const needle = String(q.get('q') || '').trim().toLowerCase();
     const filtered = needle ? all.filter(x => JSON.stringify(x).toLowerCase().includes(needle)) : all;
     return sendJson(res, 200, { ok: true, items: filtered.slice(offset, offset + limit), total: filtered.length });
+  }
+
+  // ── bảng 21 món quà → chức năng (Hướng dẫn; Admin dùng để tạo nút thử) ──
+  if (p === '/api/live/gifts' && m === 'GET') {
+    return sendJson(res, 200, { ok: true, count: GIFT_GUIDE.length, gifts: GIFT_GUIDE });
   }
 
   // ── 72 mẫu bảng tên / vòng chân (Hướng dẫn: bt <mã>, vc <mã>) ──

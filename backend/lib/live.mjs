@@ -107,28 +107,52 @@ const POINT_COMMANDS = [
 
 // Bảng quà → hành động (tên tiếng Việt theo Hướng dẫn + tên tiếng Anh thường gặp của TikTok)
 const GIFT_ACTIONS = {
-  zoom: ['hoa hong', 'rose', 'bong hong'],
-  slot_all: ['tiktok'],
-  slot_hair: ['gg'],
-  slot_face: ['dinh', 'dinh cao', 'thumbs up', 'thumb up'],
-  slot_top: ['que phat sang', 'glow stick', 'light stick'],
-  slot_pants: ['yeu ban', 'love you'],
+  zoom: ['hoa hong', 'rose', 'bong hong', 'red rose'],
+  slot_all: ['tiktok', 'tiktok gift'],
+  slot_hair: ['gg', 'gg gift'],
+  slot_face: ['dinh', 'dinh cao', 'thumbs up', 'thumb up', 'you are awesome'],
+  slot_top: ['que phat sang', 'glow stick', 'light stick', 'glowstick'],
+  slot_pants: ['yeu ban', 'love you', 'love you so much'],
   slot_shoes: ['tan thanh', 'agree', 'ok hand'],
   slot_wing: ['kem oc que', 'oc que', 'ice cream cone', 'ice cream'],
   gender: ['banh sinh nhat', 'birthday cake', 'cake'],
-  finish: ['ban tim', 'finger heart', 'heart burst', 'blast heart'],
+  finish: ['ban tim', 'finger heart', 'hand hearts', 'heart burst', 'blast heart', 'heart explosion'],
   photo_single: ['ok', 'ok gesture', 'okay'],
   photo_duo: ['qua dao', 'peach'],
-  dance_duo: ['co bon la', 'co 4 la', 'four leaf clover', 'clover'],
+  dance_duo: ['co bon la', 'co 4 la', 'four leaf clover', 'four-leaf clover', 'clover'],
   dance_trio: ['rosa'],
-  dj: ['ca phe phin', 'ca phe', 'coffee', 'phin'],
+  dj: ['ca phe phin', 'ca phe', 'coffee', 'phin', 'coffee cup'],
   photo_room: ['chu heo may man', 'heo may man', 'lucky pig', 'pig'],
-  led: ['hoan ho', 'cheer', 'cheering', 'clap'],
+  led: ['hoan ho', 'cheer', 'cheering', 'clap', 'applause'],
   video_single: ['nuoc hoa', 'perfume'],
   video_duo: ['nu hon nho', 'little kiss', 'kiss'],
   center: ['banh vong', 'banh doughnut', 'doughnut', 'donut'],
-  party: ['tha tim', 'heart me', 'heartme'],
+  party: ['tha tim', 'heart me', 'heartme', 'love'],
 };
+// Danh sách 21 món quà theo Hướng dẫn — dùng chung cho API /api/live/gifts & bảng thử trong Admin
+export const GIFT_GUIDE = [
+  { gift: 'Hoa hồng', coins: 1, icon: '🌹', code: 'zoom', label: 'Zoom cận mặt nhân vật' },
+  { gift: 'TikTok', coins: 1, icon: '🎵', code: 'slot_all', label: 'Đổi cả bộ đồ' },
+  { gift: 'GG', coins: 1, icon: '🎮', code: 'slot_hair', label: 'Đổi kiểu tóc' },
+  { gift: 'Đỉnh', coins: 1, icon: '👍', code: 'slot_face', label: 'Đổi gương mặt' },
+  { gift: 'Que phát sáng', coins: 1, icon: '🪄', code: 'slot_top', label: 'Đổi áo' },
+  { gift: 'Yêu bạn', coins: 1, icon: '💖', code: 'slot_pants', label: 'Đổi quần / váy' },
+  { gift: 'Tán thành', coins: 1, icon: '✅', code: 'slot_shoes', label: 'Đổi giày' },
+  { gift: 'Kem ốc quế', coins: 1, icon: '🍦', code: 'slot_wing', label: 'Đeo cánh 3D' },
+  { gift: 'Bánh sinh nhật', coins: 1, icon: '🎂', code: 'gender', label: 'Đổi nam / nữ' },
+  { gift: 'Bắn tim', coins: 5, icon: '💘', code: 'finish', label: 'Nhảy Finish 18 giây (tối đa 4 người)' },
+  { gift: 'OK', coins: 5, icon: '🆗', code: 'photo_single', label: 'Chụp ảnh đơn 2K' },
+  { gift: 'Quả đào', coins: 5, icon: '🍑', code: 'photo_duo', label: 'Chụp ảnh đôi 2K' },
+  { gift: 'Cỏ bốn lá', coins: 10, icon: '🍀', code: 'dance_duo', label: 'Nhảy đôi 40 giây' },
+  { gift: 'Rosa', coins: 10, icon: '🌺', code: 'dance_trio', label: 'Nhảy ba người 40 giây' },
+  { gift: 'Cà phê phin', coins: 10, icon: '☕', code: 'dj', label: 'Đứng bàn DJ 90 giây' },
+  { gift: 'Chú heo may mắn', coins: 10, icon: '🐷', code: 'photo_room', label: 'Chụp ảnh cả phòng 2K' },
+  { gift: 'Hoan hô!', coins: 15, icon: '📣', code: 'led', label: 'Hạ màn LED có ảnh + lời nhắn' },
+  { gift: 'Nước hoa', coins: 20, icon: '🌸', code: 'video_single', label: 'Quay video 1 người 20 giây' },
+  { gift: 'Nụ hôn nhỏ', coins: 20, icon: '💋', code: 'video_duo', label: 'Quay video đôi 20 giây' },
+  { gift: 'Bánh vòng', coins: 30, icon: '🍩', code: 'center', label: 'Đứng vị trí Center' },
+  { gift: 'Thả tim', coins: 100, icon: '❤️', code: 'party', label: 'Mở Party 2 phút trên bục riêng' },
+];
 const GIFT_CODE_BY_NAME = {};
 for (const [code, names] of Object.entries(GIFT_ACTIONS)) for (const n of names) GIFT_CODE_BY_NAME[n] = code;
 // Giá xu theo Hướng dẫn (dùng khi simulate không truyền diamonds)
@@ -932,7 +956,9 @@ export class LiveEngine {
       this._addXp(ch, diamonds * 10 + count * 5);
     }
     const p = this._profile(user);
-    const code = this._giftCode(giftName);
+    let code = this._giftCode(giftName);
+    // quà không tên trong bảng nhưng giá trị lớn (≥ 99 xu) → mở Party như Hướng dẫn (từ 99 xu trở lên mở được Party)
+    if (!code && diamonds >= 99) code = 'party';
     if (code) {
       const char = ch || this._ensureChar(user, { gender: 'female' });
       if (char) {

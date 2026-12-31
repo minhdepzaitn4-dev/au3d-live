@@ -266,7 +266,7 @@
       <div class="stage-wrap">
         <div class="card">
           <h3>📺 Xem trước màn hình LIVE <small>tỉ lệ 9:16</small></h3>
-          <div class="phone"><iframe id="stage-preview" src="/stage" title="Màn hình LIVE"></iframe></div>
+          <div class="phone"><iframe id="stage-preview" src="/stage?preview=1" title="Màn hình LIVE (xem trước — tắt tiếng để không chồng nhạc với OBS)"></iframe></div>
           <div class="row" style="margin-top:12px">
             <button class="btn" id="stage-reload">↻ Tải lại xem trước</button>
             <a class="btn ghost no-grow" href="/stage" target="_blank">Mở tab mới ↗</a>
@@ -295,6 +295,12 @@
               <option value="back">Qua vai / sau lưng (back)</option>
             </select></label>
             <label class="f">Số nhân vật tối đa trên sân (1–12)<input id="ls-max" type="number" min="1" max="12" /></label>
+          </div>
+          <div class="row" style="margin-top:8px;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)">
+            <label class="chk" style="margin:0"><input type="checkbox" id="ls-music-on" /> 🔊 Bật nhạc nền trên sàn LIVE</label>
+            <button class="btn sm no-grow" id="ls-music-quick" type="button">🔇 Tắt nhạc ngay</button>
+            <span class="hint" id="ls-music-state" style="margin:0">—</span>
+            <span class="hint" style="margin:0 0 0 auto">Bản xem trước trong Admin luôn <b>tắt tiếng</b> — chỉ OBS / tab LIVE mới phát nhạc, tránh 2 nguồn nhạc chồng nhau.</span>
           </div>
           <label class="f">Tiêu đề sân khấu<input id="ls-title" maxlength="80" /></label>
           <label class="f">Phụ đề<input id="ls-subtitle" maxlength="200" /></label>
@@ -423,7 +429,11 @@
           </select>
           <button class="btn primary no-grow" id="gt-gift-send">🎁 Tặng quà</button>
         </div>
-        <p class="hint" style="margin-top:8px">Các nút trên gửi sự kiện giả lập giống TikTok LIVE (bình luận / quà / tim / chia sẻ) → màn hình LIVE nhận qua WebSocket. Hướng dẫn đầy đủ: <a href="/huong-dan" target="_blank">/huong-dan</a> · <a href="/bang-ten-vong-chan" target="_blank">72 bảng tên / vòng chân</a> · <a href="/san-party" target="_blank">31 sân Party</a>.</p>
+        <div class="sec-title" style="margin-top:14px">🎁 Quà tặng → chức năng (bấm 1 nút để tặng thử ngay)</div>
+        <div id="gt-gift-grid" class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px"><span class="hint">Đang tải bảng quà…</span></div>
+        <div class="sec-title" style="margin-top:14px">⚡ Lệnh thử nhanh (bấm để gửi bình luận)</div>
+        <div id="gt-cmd-chips" class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px"></div>
+        <p class="hint" style="margin-top:8px">Các nút trên gửi sự kiện giả lập giống TikTok LIVE (bình luận / quà / tim / chia sẻ) → màn hình LIVE nhận qua WebSocket. Quà tự nhận theo tên tiếng Việt hoặc tiếng Anh của TikTok (vd Rose → zoom, TikTok → đổi cả bộ đồ, GG → đổi tóc, Kem ốc quế → đeo cánh, Bánh sinh nhật → đổi nam/nữ, Bắn tim → Finish, OK → ảnh đơn, Quả đào → ảnh đôi, Cỏ bốn lá → nhảy đôi, Rosa → nhảy ba, Cà phê phin → bàn DJ, Thả tim / quà ≥ 99 xu → Party 2 phút…). Hướng dẫn đầy đủ: <a href="/huong-dan" target="_blank">/huong-dan</a> · <a href="/bang-ten-vong-chan" target="_blank">72 bảng tên / vòng chân</a> · <a href="/san-party" target="_blank">31 sân Party</a>.</p>
       </div>
 
       <div class="grid cols-2" style="margin-top:14px">
@@ -661,7 +671,7 @@
     if (v === 'codes') loadCodes();
     if (v === 'media') loadMedia(mediaKind);
     if (v === 'site') refreshSite();
-    if (v === 'stage') { $('stage-preview').src = '/stage?t=' + Date.now(); }
+    if (v === 'stage') { $('stage-preview').src = '/stage?preview=1&t=' + Date.now(); }
   }
   document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
@@ -806,7 +816,10 @@
     // nhạc nền
     const mu = s.music || {};
     const src = ['file', 'youtube', 'builtin', 'url', 'off'].includes(mu.source) ? mu.source : 'file';
-    $('ls-mu-enabled').checked = mu.enabled !== false;
+    const musOn = mu.enabled !== false;
+    $('ls-mu-enabled').checked = musOn;
+    if ($('ls-music-on')) $('ls-music-on').checked = musOn;
+    updateMusicControlUI();
     $('ls-mu-source').value = src;
     renderMusicTrackOptions(src, mu.track || (src === 'builtin' ? 'beat' : ''));
     const ytArr = Array.isArray(mu.youtubeUrls) ? mu.youtubeUrls : (mu.youtubeUrl ? [mu.youtubeUrl] : []);
@@ -818,6 +831,26 @@
     $('ls-mu-sync').checked = mu.sync !== false;
     updateMusicSourceUI();
   }
+  // ── bật/tắt nhạc nhanh ngay trong khối Điều khiển màn hình (tránh nhạc lộn xộn) ──
+  function updateMusicControlUI() {
+    const on = $('ls-music-on') ? $('ls-music-on').checked : ($('ls-mu-enabled') ? $('ls-mu-enabled').checked : true);
+    if ($('ls-music-quick')) $('ls-music-quick').textContent = on ? '🔇 Tắt nhạc ngay' : '🔊 Bật nhạc ngay';
+    if ($('ls-music-state')) $('ls-music-state').textContent = on ? 'Nhạc đang BẬT' : 'Nhạc đang TẮT';
+  }
+  if ($('ls-music-on')) $('ls-music-on').addEventListener('change', () => { if ($('ls-mu-enabled')) $('ls-mu-enabled').checked = $('ls-music-on').checked; settingsDirty = true; updateMusicControlUI(); });
+  if ($('ls-mu-enabled')) $('ls-mu-enabled').addEventListener('change', () => { if ($('ls-music-on')) $('ls-music-on').checked = $('ls-mu-enabled').checked; settingsDirty = true; updateMusicControlUI(); });
+  $('ls-music-quick').addEventListener('click', async () => {
+    const cur = live?.settings?.music ? live.settings.music.enabled !== false : ($('ls-music-on')?.checked !== false);
+    const next = !cur;
+    try {
+      const r = await api('/api/admin/live/settings', { method: 'POST', body: { music: { enabled: next } } });
+      if (r.settings) live = { ...(live || {}), settings: r.settings };
+      if ($('ls-music-on')) $('ls-music-on').checked = next;
+      if ($('ls-mu-enabled')) $('ls-mu-enabled').checked = next;
+      updateMusicControlUI();
+      toast(next ? '🔊 Đã BẬT nhạc nền trên sàn LIVE.' : '🔇 Đã TẮT nhạc nền trên sàn LIVE.');
+    } catch (err) { toast(err.message, true); }
+  });
   let settingsDirty = false;
   for (const id of ['ls-scene', 'ls-camera', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift', 'ls-mu-enabled', 'ls-mu-source', 'ls-mu-track', 'ls-mu-youtube-list', 'ls-mu-url', 'ls-mu-bpm', 'ls-mu-volume', 'ls-mu-sync']) {
     document.addEventListener('change', (e) => {
@@ -871,6 +904,7 @@
     showApp();
     await loadStages();
     await loadMusicFiles();
+    await loadGiftGuide();
     await refreshOverview();
     setView('overview');
     connectWs();
@@ -921,7 +955,7 @@
       title: $('ls-title').value, subtitle: $('ls-subtitle').value,
       maxChars: Number($('ls-max').value), idleMinutes: Number($('ls-idle').value),
       music: {
-        enabled: $('ls-mu-enabled').checked, source: $('ls-mu-source').value, track: $('ls-mu-track').value,
+        enabled: $('ls-music-on') ? $('ls-music-on').checked : $('ls-mu-enabled').checked, source: $('ls-mu-source').value, track: $('ls-mu-track').value,
         youtubeUrls: ($('ls-mu-youtube-list').value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean),
         url: $('ls-mu-url').value.trim(),
         bpm: Number($('ls-mu-bpm').value) || 140, volume: Number($('ls-mu-volume').value), sync: $('ls-mu-sync').checked,
@@ -987,7 +1021,7 @@
     if (!confirm('Dọn sạch tất cả nhân vật và hàng chờ trên sân?')) return;
     try { const r = await api('/api/admin/live/clear', { method: 'POST', body: {} }); live = r.live; renderLive(); toast('Đã dọn sạch sân.'); } catch (err) { toast(err.message, true); }
   });
-  $('stage-reload').addEventListener('click', () => { $('stage-preview').src = '/stage?t=' + Date.now(); });
+  $('stage-reload').addEventListener('click', () => { $('stage-preview').src = '/stage?preview=1&t=' + Date.now(); });
   $('copy-stage-url').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('stage-url').textContent); toast('Đã chép link màn hình LIVE.'); } catch { prompt('Link màn hình LIVE:', $('stage-url').textContent); } });
   $('stage-open-local').addEventListener('click', () => { $('stage-url').textContent = $('stage-url-local').textContent; });
   document.addEventListener('click', async (e) => {
@@ -1044,6 +1078,36 @@
   $('gt-party-end').addEventListener('click', async () => {
     try { const r = await api('/api/admin/live/party/end', { method: 'POST', body: {} }); if (r.live) { live = r.live; renderLive(); } toast('Đã kết thúc Party.'); } catch (err) { toast(err.message, true); }
   });
+
+  // ── 🎁 Bảng quà Hướng dẫn → chức năng (bấm để tặng thử) + chip lệnh nhanh ──
+  const CMD_CHIPS = [
+    ['random', '🎲 random'], ['nam', 'nam'], ['nu', 'nu'], ['bt hoian', 'bt hoian'], ['vc cakoi', 'vc cakoi'], ['pt tet', 'pt tet'],
+    ['led Chúc mừng năm mới', '✍️ led <lời chúc>'], ['led', '📺 led (15đ)'], ['zoom', '🔍 zoom (1đ)'], ['doi bo', '👗 doi bo (1đ)'], ['doi toc', '💇 doi toc (1đ)'], ['deo canh', '🪽 deo canh (1đ)'],
+    ['finish', '💥 finish (5đ)'], ['anh don', '📸 anh don (5đ)'], ['anh doi', '📸 anh doi (5đ)'], ['nhay doi', '💃 nhay doi (10đ)'], ['trio', '🕺 trio (10đ)'], ['dj', '🎧 dj (10đ)'], ['anh phong', '📸 anh phong (10đ)'],
+    ['video', '🎬 video (20đ)'], ['video doi', '🎬 video doi (20đ)'], ['center', '👑 center (30đ)'], ['party', '🎉 party (100đ)'],
+  ];
+  function renderCmdChips() {
+    const box = $('gt-cmd-chips'); if (!box) return;
+    box.innerHTML = CMD_CHIPS.map(([cmd, label]) => `<button class="btn sm no-grow" type="button" data-gt-cmd="${esc(cmd)}">${esc(label)}</button>`).join('');
+    box.querySelectorAll('[data-gt-cmd]').forEach(b => b.addEventListener('click', async () => {
+      const u = gtUser(); const text = b.dataset.gtCmd;
+      if ($('gt-text')) $('gt-text').value = text;
+      await gtSim({ type: 'chat', nickname: u.nickname, uniqueId: u.uniqueId, text });
+    }));
+  }
+  async function loadGiftGuide() {
+    let gifts = [];
+    try { const d = await fetch('/api/live/gifts', { cache: 'no-store' }).then(r => r.json()); gifts = d.gifts || []; } catch { /* ignore */ }
+    const box = $('gt-gift-grid'); if (!box) return;
+    if (!gifts.length) { box.innerHTML = '<span class="hint">Không tải được bảng quà.</span>'; return; }
+    box.innerHTML = gifts.map(g => `<button class="btn sm no-grow" type="button" data-gt-gift="${esc(g.gift)}" title="${esc(g.label)}">${esc(g.icon || '🎁')} ${esc(g.gift)} <small>(${g.coins} xu) → ${esc(g.label)}</small></button>`).join('');
+    box.querySelectorAll('[data-gt-gift]').forEach(b => b.addEventListener('click', async () => {
+      const u = gtUser();
+      await gtSim({ type: 'gift', nickname: u.nickname, uniqueId: u.uniqueId, giftName: b.dataset.gtGift, count: 1 });
+      toast('Đã tặng quà: ' + b.dataset.gtGift);
+    }));
+  }
+  renderCmdChips();
 
   // ── 📸 Ảnh & Video (kho media) ──
   let mediaKind = 'photos';
