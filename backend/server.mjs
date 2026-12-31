@@ -35,6 +35,8 @@ const DATA_DIR = path.join(ROOT, 'data');
 const CACHE_DIR = path.join(ROOT, 'assets-cache');
 const ADMIN_DIR = path.join(HERE, 'admin');
 const STAGE_DIR = path.join(HERE, 'stage');
+const MUSIC_UP_DIR = path.join(DATA_DIR, 'music');   // nhạc admin tải lên từ máy (ổ tạm trên Render Free)
+const MUSIC_LIB_DIR = path.join(PUBLIC_DIR, 'music'); // nhạc có sẵn trong repo
 const SCRIPTS_DIR = path.join(ROOT, 'scripts');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
@@ -892,6 +894,51 @@ async function handleAdminApi(req, res, url) {
     return sendJson(res, 200, { ok: true, live: live.publicState(true), state: st });
   }
 
+  // ── kho nhạc nền: liệt kê bài có sẵn + bài đã tải lên, tải nhạc từ máy, xoá bài đã tải ──
+  if (p === '/api/admin/music' && m === 'GET') {
+    const files = [];
+    const scan = (dir, prefix, builtin) => {
+      try {
+        for (const name of fs.readdirSync(dir)) {
+          if (!/\.(mp3|ogg|m4a|wav|flac)$/i.test(name)) continue;
+          const st = fs.statSync(path.join(dir, name));
+          if (!st.isFile()) continue;
+          const label = name === 'nhac-remix-tiktok-2027.mp3' ? 'Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix) ⭐ MẶC ĐỊNH'
+            : name === 'homeland-zither.mp3' ? 'Homeland Zither (instrumental)'
+            : name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          files.push({ name, path: prefix + encodeURIComponent(name), builtin, size: st.size, mtime: Math.round(st.mtimeMs), label });
+        }
+      } catch { /* thư mục chưa có */ }
+    };
+    scan(MUSIC_LIB_DIR, '/music/', true);
+    scan(MUSIC_UP_DIR, '/music/up/', false);
+    files.sort((a, b) => (b.builtin - a.builtin) || (a.name === 'nhac-remix-tiktok-2027.mp3' ? -1 : b.mtime - a.mtime));
+    return sendJson(res, 200, { ok: true, files, defaultTrack: '/music/nhac-remix-tiktok-2027.mp3', uploadDir: 'data/music' });
+  }
+  if (p === '/api/admin/music/upload' && m === 'POST') {
+    const rawName = String(q.get('name') || 'nhac.mp3');
+    const ext = (path.extname(rawName).toLowerCase().match(/^\.(mp3|ogg|m4a|wav|flac)$/) || ['.mp3'])[0];
+    let base = rawName.slice(0, rawName.length - path.extname(rawName).length);
+    base = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'nhac';
+    const buf = await readBody(req, 150 * 1024 * 1024);
+    if (!buf.length) return sendJson(res, 400, { detail: 'Tệp trống — hãy chọn tệp nhạc.' });
+    if (buf.length > 150 * 1024 * 1024) return sendJson(res, 413, { detail: 'Tệp quá lớn (tối đa 150 MB).' });
+    fs.mkdirSync(MUSIC_UP_DIR, { recursive: true });
+    let saved = base + ext, n = 2;
+    while (fs.existsSync(path.join(MUSIC_UP_DIR, saved))) saved = `${base}-${n++}${ext}`;
+    fs.writeFileSync(path.join(MUSIC_UP_DIR, saved), buf);
+    const label = saved.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim().slice(0, 80);
+    return sendJson(res, 200, { ok: true, file: { name: saved, path: '/music/up/' + encodeURIComponent(saved), builtin: false, size: buf.length, mtime: Date.now(), label } });
+  }
+  if (p.startsWith('/api/admin/music/up/') && m === 'DELETE') {
+    let name = ''; try { name = decodeURIComponent(p.slice('/api/admin/music/up/'.length)); } catch { name = ''; }
+    if (!name || path.basename(name) !== name || !/\.(mp3|ogg|m4a|wav|flac)$/i.test(name)) return sendJson(res, 400, { detail: 'Tên tệp không hợp lệ.' });
+    const file = path.join(MUSIC_UP_DIR, name);
+    try { if (fs.existsSync(file)) fs.unlinkSync(file); } catch (e) { return sendJson(res, 500, { detail: 'Không xoá được tệp: ' + e.message }); }
+    return sendJson(res, 200, { ok: true });
+  }
+
   // điều khiển màn hình live
   if (p === '/api/admin/live/settings' && m === 'POST') {
     const body = await readJsonBody(req);
@@ -1008,6 +1055,15 @@ const server = http.createServer(async (req, res) => {
 
     // health check ngoài /api (cho một số nền tảng chỉ chấp nhận đường dẫn gốc)
     if (p === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) return sendText(res, 200, 'ok');
+
+    // nhạc admin tải lên từ máy → data/music (hỗ trợ Range để tua/phát mượt)
+    if ((req.method === 'GET' || req.method === 'HEAD') && p.startsWith('/music/up/')) {
+      let name = ''; try { name = decodeURIComponent(p.slice('/music/up/'.length)); } catch { name = ''; }
+      if (name && path.basename(name) === name && /\.(mp3|ogg|m4a|wav|flac)$/i.test(name)) {
+        if (serveFile(req, res, path.join(MUSIC_UP_DIR, name), { cache: 'public, max-age=3600' })) return;
+      }
+      return sendText(res, 404, 'Not Found');
+    }
 
     // trang admin & stage
     if (p === '/admin' || p === '/admin/' || p === '/admin/index.html') {

@@ -319,19 +319,29 @@
           <div>
             <label class="chk"><input type="checkbox" id="ls-mu-enabled" /> Bật nhạc nền</label>
             <label class="f">Nguồn nhạc<select id="ls-mu-source">
-              <option value="builtin">Nhạc có sẵn (beat nội bộ / bài trong máy)</option>
-              <option value="youtube">Link YouTube</option>
-              <option value="url">Link nhạc trực tiếp (mp3 / ogg / m4a)</option>
-              <option value="off">Không phát nhạc</option>
+              <option value="file">📁 Nhạc trong kho (mặc định: Nhạc Remix TikTok 2027)</option>
+              <option value="youtube">▶️ Danh sách link YouTube (nhiều bài — phát lần lượt)</option>
+              <option value="builtin">🎹 Âm thanh có sẵn (beat nội bộ / Zither)</option>
+              <option value="url">🔗 Link nhạc trực tiếp (mp3 / ogg / m4a)</option>
+              <option value="off">🔇 Không phát nhạc</option>
             </select></label>
-            <label class="f">Bài có sẵn (khi chọn “Nhạc có sẵn”)<select id="ls-mu-track">
-              <option value="beat">AU3D Beat — beat synth theo BPM (luôn phát được)</option>
-              <option value="zither">Homeland Zither (nhạc instrumental trong máy)</option>
-            </select></label>
+            <label class="f" id="ls-mu-track-wrap">Bài đang phát trong kho nhạc<select id="ls-mu-track"></select></label>
+            <div id="ls-mu-upload-wrap" style="margin-top:8px">
+              <label class="f">⬆️ Tải nhạc từ máy (mp3 / m4a / ogg / wav / flac — tối đa 150 MB)<input id="ls-mu-file" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac,.aac" /></label>
+              <div class="row" style="margin-top:6px;gap:8px;align-items:center;flex-wrap:wrap">
+                <button class="btn sm no-grow" id="ls-mu-upload-btn" type="button">⬆️ Tải lên &amp; chọn</button>
+                <button class="btn sm no-grow danger" id="ls-mu-del-btn" type="button">🗑 Xoá bài đã tải</button>
+                <span class="hint" id="ls-mu-upload-status"></span>
+              </div>
+              <p class="hint" style="margin-top:4px">Bài tải lên được lưu ở <code>data/music</code> trên máy chủ và phát tại <code>/music/up/…</code>. (Render Free có ổ đĩa tạm thời — tệp tải lên sẽ mất khi service khởi động lại; bài trong <code>public/music</code> như bài mặc định thì luôn còn.)</p>
+            </div>
           </div>
           <div>
-            <label class="f">Link YouTube (dán link watch / youtu.be / shorts / live hoặc ID)<input id="ls-mu-youtube" maxlength="300" placeholder="https://www.youtube.com/watch?v=..." /></label>
-            <label class="f">Hoặc link nhạc trực tiếp (mp3 / ogg / m4a)<input id="ls-mu-url" maxlength="500" placeholder="https://.../bai-hat.mp3" /></label>
+            <div id="ls-mu-yt-wrap">
+              <label class="f">Danh sách link YouTube — mỗi dòng một link (watch / youtu.be / shorts / live hoặc ID 11 ký tự). Hết bài này tự sang bài kế, hết danh sách quay lại bài đầu. <b id="ls-mu-yt-count">0 bài</b>
+                <textarea id="ls-mu-youtube-list" rows="5" spellcheck="false" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/shorts/..."></textarea></label>
+            </div>
+            <label class="f" id="ls-mu-url-wrap">Hoặc link nhạc trực tiếp (mp3 / ogg / m4a)<input id="ls-mu-url" maxlength="500" placeholder="https://.../bai-hat.mp3" /></label>
             <div class="grid cols-2">
               <label class="f">Nhịp BPM (60–200)<input id="ls-mu-bpm" type="number" min="60" max="200" /></label>
               <label class="f">Âm lượng: <b id="ls-mu-volume-out">65%</b><input id="ls-mu-volume" type="range" min="0" max="100" style="padding:0" /></label>
@@ -341,9 +351,10 @@
             <label class="chk"><input type="checkbox" id="ls-mu-sync" /> Vũ đạo bám theo nhạc (bắt nhịp)</label>
             <p class="hint">
               • Nhân vật nhảy <b>đồng bộ</b> theo đồng hồ của nhạc (cùng điệu, cùng phách); sàn &amp; đèn nhấp sáng theo từng phách (BPM).<br>
-              • <b>YouTube</b>: cần video cho phép nhúng; nếu video chặn nhúng / lỗi mạng sẽ <b>tự chuyển sang beat nội bộ</b> để nhân vật vẫn có nhạc mà nhảy.<br>
+              • <b>Bài mặc định:</b> <i>Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix)</i> (đã chuẩn hoá âm lượng, 47:44).<br>
+              • <b>YouTube:</b> cần video cho phép nhúng; video lỗi / chặn nhúng sẽ <b>tự bỏ qua sang bài kế tiếp</b> trong danh sách; nếu tất cả đều lỗi thì tự chuyển sang beat nội bộ để nhân vật vẫn có nhạc mà nhảy.<br>
               • Trình duyệt thường chặn tự phát: trên màn hình hiện nút <b>“🎵 Bấm để bật nhạc”</b> (OBS Browser tự phát được, không cần bấm).<br>
-              • Nhạc phát trên máy chiếu <code>/stage</code> / OBS; Admin chỉ lưu cài đặt.
+              • Nhạc phát trên màn hình <code>/stage</code> / OBS; Admin chỉ lưu cài đặt.
             </p>
           </div>
         </div>
@@ -692,6 +703,40 @@
     addGroup('31 sân Party 3D', party);
     sel.value = STAGES.some(x => x.id === cur) ? cur : 'mix';
   }
+  // ── kho nhạc nền: bài có sẵn trong public/music + bài admin tải lên data/music ──
+  let MUSIC_FILES = [];
+  const BUILTIN_TRACKS = [
+    { path: 'beat', label: 'AU3D Beat — beat synth theo BPM (luôn phát được)' },
+    { path: 'zither', label: 'Homeland Zither — nhạc instrumental trong máy' },
+  ];
+  async function loadMusicFiles() {
+    try { const d = await api('/api/admin/music'); MUSIC_FILES = Array.isArray(d.files) ? d.files : []; }
+    catch { MUSIC_FILES = [{ name: 'nhac-remix-tiktok-2027.mp3', path: '/music/nhac-remix-tiktok-2027.mp3', builtin: true, label: 'Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix) ⭐ MẶC ĐỊNH' }]; }
+    const src = $('ls-mu-source')?.value || 'file';
+    renderMusicTrackOptions(src, $('ls-mu-track')?.value || '');
+    updateMusicSourceUI();
+  }
+  function renderMusicTrackOptions(source, want) {
+    const sel = $('ls-mu-track'); if (!sel) return;
+    sel.innerHTML = '';
+    const list = source === 'builtin' ? BUILTIN_TRACKS : MUSIC_FILES.map(f => ({ path: f.path, label: (f.builtin ? '📀 ' : '⬆️ ') + f.label + (f.builtin ? '' : ' (đã tải lên)') }));
+    for (const it of list) { const o = document.createElement('option'); o.value = it.path; o.textContent = it.label; sel.appendChild(o); }
+    if (want && list.some(x => x.path === want)) sel.value = want;
+    else if (source === 'builtin') sel.value = 'zither';
+    else if (list.length) sel.value = list[0].path;
+  }
+  function updateMusicSourceUI() {
+    const src = $('ls-mu-source').value;
+    const isFile = src === 'file', isBuiltin = src === 'builtin', isYt = src === 'youtube', isUrl = src === 'url';
+    $('ls-mu-track-wrap').classList.toggle('hidden', !(isFile || isBuiltin));
+    $('ls-mu-upload-wrap').classList.toggle('hidden', !isFile);
+    $('ls-mu-yt-wrap').classList.toggle('hidden', !isYt);
+    $('ls-mu-url-wrap').classList.toggle('hidden', !isUrl);
+    const n = ($('ls-mu-youtube-list').value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).length;
+    $('ls-mu-yt-count').textContent = n + ' bài';
+    const cur = MUSIC_FILES.find(f => f.path === $('ls-mu-track').value);
+    $('ls-mu-del-btn').disabled = !(isFile && cur && !cur.builtin);
+  }
   function fillLiveSettings() {
     if (!live) return; const s = live.settings || {};
     if (!STAGES.length) fillSceneOptions();
@@ -703,20 +748,33 @@
     for (const k of ['showAudience', 'showQueue', 'autoOnComment', 'autoOnJoin', 'autoOnGift']) $('ls-' + k).checked = !!s[k];
     // nhạc nền
     const mu = s.music || {};
+    const src = ['file', 'youtube', 'builtin', 'url', 'off'].includes(mu.source) ? mu.source : 'file';
     $('ls-mu-enabled').checked = mu.enabled !== false;
-    $('ls-mu-source').value = mu.source || 'builtin';
-    $('ls-mu-track').value = mu.track || 'beat';
-    $('ls-mu-youtube').value = mu.youtubeUrl || '';
+    $('ls-mu-source').value = src;
+    renderMusicTrackOptions(src, mu.track || (src === 'builtin' ? 'beat' : ''));
+    const ytArr = Array.isArray(mu.youtubeUrls) ? mu.youtubeUrls : (mu.youtubeUrl ? [mu.youtubeUrl] : []);
+    $('ls-mu-youtube-list').value = ytArr.join('\n');
     $('ls-mu-url').value = mu.url || '';
     $('ls-mu-bpm').value = mu.bpm || 128;
     $('ls-mu-volume').value = mu.volume ?? 65;
     $('ls-mu-volume-out').textContent = ($('ls-mu-volume').value || 65) + '%';
     $('ls-mu-sync').checked = mu.sync !== false;
+    updateMusicSourceUI();
   }
   let settingsDirty = false;
-  for (const id of ['ls-scene', 'ls-camera', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift', 'ls-mu-enabled', 'ls-mu-source', 'ls-mu-track', 'ls-mu-youtube', 'ls-mu-url', 'ls-mu-bpm', 'ls-mu-volume', 'ls-mu-sync']) {
-    document.addEventListener('change', (e) => { if (e.target && e.target.id === id) settingsDirty = true; });
-    document.addEventListener('input', (e) => { if (e.target && e.target.id === id) { settingsDirty = true; if (id === 'ls-mu-volume') $('ls-mu-volume-out').textContent = e.target.value + '%'; } });
+  for (const id of ['ls-scene', 'ls-camera', 'ls-title', 'ls-subtitle', 'ls-max', 'ls-idle', 'ls-showAudience', 'ls-showQueue', 'ls-autoOnComment', 'ls-autoOnJoin', 'ls-autoOnGift', 'ls-mu-enabled', 'ls-mu-source', 'ls-mu-track', 'ls-mu-youtube-list', 'ls-mu-url', 'ls-mu-bpm', 'ls-mu-volume', 'ls-mu-sync']) {
+    document.addEventListener('change', (e) => {
+      if (!e.target || e.target.id !== id) return;
+      settingsDirty = true;
+      if (id === 'ls-mu-source') { renderMusicTrackOptions($('ls-mu-source').value, ''); updateMusicSourceUI(); }
+      if (id === 'ls-mu-track') updateMusicSourceUI();
+    });
+    document.addEventListener('input', (e) => {
+      if (!e.target || e.target.id !== id) return;
+      settingsDirty = true;
+      if (id === 'ls-mu-volume') $('ls-mu-volume-out').textContent = e.target.value + '%';
+      if (id === 'ls-mu-youtube-list') updateMusicSourceUI();
+    });
   }
 
   function renderChars() {
@@ -755,6 +813,7 @@
     try { await api('/api/admin/me'); } catch { return; }
     showApp();
     await loadStages();
+    await loadMusicFiles();
     await refreshOverview();
     setView('overview');
     connectWs();
@@ -806,7 +865,8 @@
       maxChars: Number($('ls-max').value), idleMinutes: Number($('ls-idle').value),
       music: {
         enabled: $('ls-mu-enabled').checked, source: $('ls-mu-source').value, track: $('ls-mu-track').value,
-        youtubeUrl: $('ls-mu-youtube').value.trim(), url: $('ls-mu-url').value.trim(),
+        youtubeUrls: ($('ls-mu-youtube-list').value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean),
+        url: $('ls-mu-url').value.trim(),
         bpm: Number($('ls-mu-bpm').value) || 128, volume: Number($('ls-mu-volume').value), sync: $('ls-mu-sync').checked,
       },
     };
@@ -822,6 +882,50 @@
   }
   $('ls-save').addEventListener('click', () => saveLiveSettings($('ls-save')));
   $('ls-musave').addEventListener('click', () => saveLiveSettings($('ls-musave')));
+  // tải nhạc từ máy lên kho (data/music) + xoá bài đã tải
+  $('ls-mu-upload-btn').addEventListener('click', async () => {
+    const fi = $('ls-mu-file'); const file = fi.files && fi.files[0];
+    if (!file) return toast('Chọn tệp nhạc trong máy trước đã.', true);
+    if (file.size > 150 * 1024 * 1024) return toast('Tệp quá lớn (tối đa 150 MB).', true);
+    const st = $('ls-mu-upload-status'); const btn = $('ls-mu-upload-btn');
+    btn.disabled = true; st.textContent = 'Đang tải lên… 0%';
+    try {
+      const url = '/api/admin/music/upload?name=' + encodeURIComponent(file.name);
+      const res = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url);
+        xhr.setRequestHeader('X-Admin-Token', token);
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) st.textContent = 'Đang tải lên… ' + Math.round(ev.loaded / ev.total * 100) + '%'; };
+        xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+        xhr.onerror = () => reject(new Error('Lỗi mạng khi tải lên'));
+        xhr.send(file);
+      });
+      let data = {}; try { data = JSON.parse(res.text || '{}'); } catch { /* ignore */ }
+      if (res.status === 401) { showLogin(); throw new Error(data.detail || 'Phiên đăng nhập hết hạn'); }
+      if (res.status < 200 || res.status >= 300) throw new Error(data.detail || ('Lỗi ' + res.status));
+      st.textContent = 'Đã tải lên: ' + data.file.name;
+      $('ls-mu-source').value = 'file';
+      await loadMusicFiles();
+      $('ls-mu-track').value = data.file.path;
+      settingsDirty = true; updateMusicSourceUI(); fi.value = '';
+      toast('Đã tải nhạc lên kho: ' + data.file.label + ' — bấm “Lưu nhạc nền” để phát.');
+    } catch (err) { st.textContent = ''; toast(err.message || String(err), true); }
+    finally { btn.disabled = false; }
+  });
+  $('ls-mu-del-btn').addEventListener('click', async () => {
+    const cur = MUSIC_FILES.find(f => f.path === $('ls-mu-track').value);
+    if (!cur || cur.builtin) return;
+    if (!confirm('Xoá bài đã tải lên: ' + cur.label + '?')) return;
+    try {
+      const name = decodeURIComponent(cur.path.split('/').pop());
+      await api('/api/admin/music/up/' + encodeURIComponent(name), { method: 'DELETE' });
+      await loadMusicFiles();
+      const def = MUSIC_FILES.find(f => f.path === '/music/nhac-remix-tiktok-2027.mp3') || MUSIC_FILES[0];
+      if (def) { $('ls-mu-track').value = def.path; settingsDirty = true; }
+      updateMusicSourceUI(); toast('Đã xoá bài đã tải lên.');
+    } catch (err) { toast(err.message, true); }
+  });
   $('ls-clear').addEventListener('click', async () => {
     if (!confirm('Dọn sạch tất cả nhân vật và hàng chờ trên sân?')) return;
     try { const r = await api('/api/admin/live/clear', { method: 'POST', body: {} }); live = r.live; renderLive(); toast('Đã dọn sạch sân.'); } catch (err) { toast(err.message, true); }

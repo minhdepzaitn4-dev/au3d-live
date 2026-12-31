@@ -24,15 +24,39 @@ const DEFAULT_SETTINGS = {
   // Nhạc nền cho sàn nhảy: nhân vật "bắt nhịp" theo nhạc (đồng hồ vũ đạo = thời gian phát nhạc)
   music: {
     enabled: true,
-    source: 'builtin',      // off | builtin | youtube | url
-    track: 'beat',          // beat (WebAudio synth 128 BPM) | zither (public/music/homeland-zither.mp3)
-    youtubeUrl: '',         // link YouTube (watch?v=…, youtu.be/…, shorts/…, live/… hoặc ID)
+    // off | file (kho nhạc trong máy: public/music + bài tải lên data/music) | builtin (beat synth / zither) | youtube (danh sách link) | url
+    source: 'file',
+    track: '/music/nhac-remix-tiktok-2027.mp3',   // MẶC ĐỊNH: Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix)
+    youtubeUrls: [],        // DANH SÁCH link YouTube (watch?v=…, youtu.be/…, shorts/…, live/… hoặc ID 11 ký tự) — phát lần lượt
+    youtubeUrl: '',         // (tương thích cũ) link YouTube đầu tiên
     url: '',                // link nhạc trực tiếp (mp3/ogg/m4a…)
     volume: 65,             // 0–100
     bpm: 128,               // nhịp để bắt beat (60–200)
     sync: true,             // vũ đạo bám theo nhạc
   },
 };
+
+// Chuẩn hoá cấu hình nhạc nền (dùng chung khi khởi động & khi admin lưu)
+export function normalizeMusic(raw, base = DEFAULT_SETTINGS.music) {
+  const m = { ...base, ...(raw && typeof raw === 'object' ? raw : {}) };
+  if (!['off', 'file', 'builtin', 'youtube', 'url'].includes(m.source)) m.source = m.source === undefined ? base.source : (m.source === 'builtin' ? 'builtin' : base.source);
+  // danh sách YouTube: ưu tiên youtubeUrls[]; chỉ khi bản cũ chưa có youtubeUrls[] mới chuyển youtubeUrl đơn thành mảng
+  const hadArr = !!(raw && Array.isArray(raw.youtubeUrls));
+  let list = hadArr ? raw.youtubeUrls.slice() : [];
+  if (!list.length && !hadArr && typeof m.youtubeUrl === 'string' && m.youtubeUrl.trim()) list = [m.youtubeUrl];
+  const seen = new Set();
+  m.youtubeUrls = list.map(x => String(x || '').trim().slice(0, 300)).filter(x => { if (!x || seen.has(x)) return false; seen.add(x); return true; }).slice(0, 60);
+  m.youtubeUrl = m.youtubeUrls[0] || '';
+  m.track = String(m.track || base.track || '').trim().slice(0, 200);
+  if (m.source === 'builtin') { if (!['beat', 'zither'].includes(m.track)) m.track = 'beat'; }
+  else if (m.source === 'file') { if (/\.\./.test(m.track) || !/^\/music\/[\w\-./%]+\.(mp3|ogg|m4a|wav|flac)$/i.test(m.track)) m.track = base.track || '/music/nhac-remix-tiktok-2027.mp3'; }
+  m.url = String(m.url || '').trim().slice(0, 500);
+  m.enabled = !!m.enabled;
+  m.sync = m.sync !== false;
+  m.volume = clamp(Math.round(Number(m.volume ?? base.volume) || 0), 0, 100);
+  m.bpm = clamp(Math.round(Number(m.bpm ?? base.bpm) || 128), 60, 200);
+  return m;
+}
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const uid = () => crypto.randomBytes(6).toString('hex');
@@ -58,7 +82,7 @@ export class LiveEngine {
     this.onSettings = onSettings;
     this.onLog = onLog;
     this.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
-    this.settings.music = { ...DEFAULT_SETTINGS.music, ...(settings?.music || {}) };
+    this.settings.music = normalizeMusic(settings?.music);
     this.source = null;
     this.connected = false;
     this.connecting = false;
@@ -451,17 +475,20 @@ export class LiveEngine {
     if (patch.tiktokApiKey !== undefined) s.tiktokApiKey = String(patch.tiktokApiKey || '').trim().slice(0, 300);
     // nhạc nền & đồng bộ vũ đạo
     if (patch.music && typeof patch.music === 'object') {
-      const cur = { ...DEFAULT_SETTINGS.music, ...(s.music || {}) };
       const p = patch.music;
+      const cur = normalizeMusic(s.music);
       if (p.enabled !== undefined) cur.enabled = !!p.enabled;
       if (p.sync !== undefined) cur.sync = !!p.sync;
-      if (p.source !== undefined && ['off', 'builtin', 'youtube', 'url'].includes(p.source)) cur.source = p.source;
-      if (p.track !== undefined) cur.track = ['beat', 'zither'].includes(p.track) ? p.track : (cur.track || 'beat');
-      if (p.youtubeUrl !== undefined) cur.youtubeUrl = String(p.youtubeUrl || '').trim().slice(0, 300);
+      if (p.source !== undefined && ['off', 'file', 'builtin', 'youtube', 'url'].includes(p.source)) cur.source = p.source;
+      if (p.track !== undefined) cur.track = String(p.track || '').trim().slice(0, 200);
+      // danh sách YouTube: nhận mảng youtubeUrls hoặc chuỗi nhiều dòng; vẫn nhận youtubeUrl đơn (tương thích cũ)
+      if (p.youtubeUrls !== undefined) cur.youtubeUrls = Array.isArray(p.youtubeUrls) ? p.youtubeUrls : String(p.youtubeUrls || '').split(/\r?\n/);
+      else if (p.youtubeUrl !== undefined && !Array.isArray(p.youtubeUrl)) cur.youtubeUrls = String(p.youtubeUrl || '').trim() ? [String(p.youtubeUrl).trim()] : [];
+      if (p.youtubeUrl !== undefined && !Array.isArray(p.youtubeUrl) && p.youtubeUrls === undefined) { /* đã xử lý ở trên */ }
       if (p.url !== undefined) cur.url = String(p.url || '').trim().slice(0, 500);
       if (p.volume !== undefined && Number.isFinite(Number(p.volume))) cur.volume = clamp(Math.round(Number(p.volume)), 0, 100);
       if (p.bpm !== undefined && Number.isFinite(Number(p.bpm))) cur.bpm = clamp(Math.round(Number(p.bpm)), 60, 200);
-      s.music = cur;
+      s.music = normalizeMusic(cur);
     }
     // cắt bớt nhân vật nếu hạ maxChars
     while (this.characters.length > s.maxChars) this.characters.pop();
