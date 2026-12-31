@@ -777,8 +777,6 @@ export function createStageWorld(def) {
     const gm = track(new THREE.MeshBasicMaterial({ map: gt, color: groundBright }));
     const gp = new THREE.Mesh(track(new THREE.PlaneGeometry(80, 80)), gm); gp.rotation.x = -Math.PI / 2; gp.position.y = -0.04; G.add(gp);
     if (scroll) updaters.push((dt2, ctx) => { gt.offset.y = (ctx.et * scroll * 0.15) % 1; });
-    // mặt sàn nhận bóng đổ (trong suốt)
-    const shadow = new THREE.Mesh(G_PLANE(8.6, 6.8), track(new THREE.ShadowMaterial({ opacity: 0.34 }))); shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.012, -0.3); shadow.receiveShadow = true; G.add(shadow);
     return { discMat };
   }
   function starsField(o = {}) {

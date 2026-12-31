@@ -228,8 +228,11 @@ const SLOT_ORDER = ['set', 'top', 'pants', 'hair', 'shoes', 'face', 'wing', 'acc
 // tốc độ chuẩn theo BPM bài nhạc giống Dance Studio của web: clip gốc 120 BPM, tốc độ = BPM/120.
 const DANCE_SEQ = ['ClubGroove_W06', 'LISA_Lalisa_01', 'AESPA_NextLevel_01', 'BLACKPINK_Fire_01', 'ITZY_Wannabe_01', 'ClubGroove_M01', 'd_djmotion'];
 const DANCE_REF_BPM = 120;   // clip trong studio_poses.glb được làm cho nhịp 120 BPM (4s = 8 phách)
-const DANCE_LOOPS = 2;       // mỗi điệu nhảy 2 vòng rồi đổi sang điệu kế (hết 7 điệu quay lại điệu đầu)
-const DANCE_FADE = 0.18;     // giây trộn mượt khi đổi điệu (giống crossFadeTo 0.18s của Dance Studio)
+const DANCE_SPEED = 1.3;     // nhảy NHANH HƠN 30% (tốc độ clip = BPM/120 × 1.3)
+const DANCE_LOOPS = 1;       // mỗi điệu chỉ 1 vòng rồi đổi ngay sang điệu kế (không lặp lại cùng động tác)
+const DANCE_FADE = 0.16;     // giây trộn mượt khi đổi điệu (crossfade kiểu Dance Studio)
+// 4 thứ tự xoay vòng khác nhau cho 7 điệu → mỗi vòng đổi thứ tự, nhìn không bị lặp khuôn
+const DANCE_ORDERS = [[0, 1, 2, 3, 4, 5, 6], [2, 5, 0, 3, 6, 1, 4], [1, 4, 6, 2, 5, 0, 3], [6, 3, 0, 5, 2, 4, 1]];
 
 // ───────────────────────── trạng thái chung ─────────────────────────
 let state = null;
@@ -254,15 +257,25 @@ const engine = (() => {
   const chars = new Map();
   const v3 = new THREE.Vector3();
   const clock = new THREE.Clock();
+  let blobShadow = null;
   let danceT = 0, routineNames = [], routineClips = {}, routinePlan = [], routineTotalBeats = 1;
-  // Lịch vũ đạo: mỗi điệu 1 slot = DANCE_LOOPS vòng; thời gian clip trôi 0.5s mỗi phách nhạc (120 BPM gốc)
+  // Lịch vũ đạo: mỗi điệu 1 vòng (DANCE_LOOPS) ở tốc độ DANCE_SPEED; clip trôi (60/120)×DANCE_SPEED giây mỗi phách nhạc.
+  // Mỗi vòng (cycle) đổi thứ tự theo DANCE_ORDERS để không bị lặp lại cùng trình tự động tác.
   function routineAt(beat) {
     if (!routinePlan.length) return null;
-    let b = ((beat % routineTotalBeats) + routineTotalBeats) % routineTotalBeats;
-    for (let i = 0; i < routinePlan.length; i++) {
-      const r = routinePlan[i];
-      if (b < r.beats) return { idx: i, name: r.name, dur: r.dur, clipTime: (b * 60 / DANCE_REF_BPM) % r.dur, localBeat: b, slotBeats: r.beats };
-      b -= r.beats;
+    const total = routineTotalBeats || 1;
+    const cyc = Math.floor(beat / total);
+    const b = ((beat % total) + total) % total;
+    let seq = DANCE_ORDERS[((cyc % DANCE_ORDERS.length) + DANCE_ORDERS.length) % DANCE_ORDERS.length].filter(i => i < routinePlan.length);
+    if (seq.length !== routinePlan.length) seq = routinePlan.map((_, i) => i);
+    let pos = 0;
+    for (let k = 0; k < seq.length; k++) {
+      const idx = seq[k], r = routinePlan[idx];
+      if (b < pos + r.beats) {
+        const lb = b - pos;
+        return { idx, name: r.name, dur: r.dur, clipTime: (lb * 60 / DANCE_REF_BPM * DANCE_SPEED) % r.dur, localBeat: lb, slotBeats: r.beats, cycle: cyc, step: k };
+      }
+      pos += r.beats;
     }
     return null;
   }
@@ -656,15 +669,28 @@ const engine = (() => {
     if (refs.floorGlowMat) refs.floorGlowMat.color.setHex(theme.c1);
   }
 
+  // ── Tối ưu hiệu năng: tắt antialias + shadow map (thay bằng bóng blob nhẹ), tự hạ độ phân giải render khi máy yếu ──
+  let renderScale = 1, perfAcc = 0, perfN = 0, perfWarm = 0, perfGood = 0;
+  function applyRenderScale() {
+    try { renderer.setSize(Math.round(STAGE_W * renderScale), Math.round(STAGE_H * renderScale), false); } catch { /* ignore */ }
+  }
+  function makeBlobShadow() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(0,0,0,.66)'); rg.addColorStop(0.5, 'rgba(0,0,0,.38)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return { geo: new THREE.PlaneGeometry(1.55, 1.12), mat: new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }) };
+  }
+
   function initRenderer() {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
     renderer.setPixelRatio(1);
     renderer.setSize(STAGE_W, STAGE_H, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false;
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a0716);
@@ -675,10 +701,7 @@ const engine = (() => {
     scene.add(new THREE.AmbientLight(0xffffff, 1.05));
     scene.add(new THREE.HemisphereLight(16774655, 3877469, 0.95));
     const key = new THREE.DirectionalLight(0xffffff, 1.35);
-    key.position.set(1.8, 4.2, 5); key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    const sc = key.shadow.camera; sc.left = -2.9; sc.right = 2.9; sc.top = 2.9; sc.bottom = -2.9; sc.near = 0.5; sc.far = 16;
-    key.shadow.bias = -0.0008; key.shadow.radius = 3;
+    key.position.set(1.8, 4.2, 5);
     scene.add(key);
     rimL = new THREE.DirectionalLight(theme.c1, 0.95); rimL.position.set(-3.2, 2.8, 1.6); scene.add(rimL);
     rimR = new THREE.DirectionalLight(theme.c3, 0.95); rimR.position.set(3.2, 2.8, 1.6); scene.add(rimR);
@@ -727,10 +750,10 @@ const engine = (() => {
     routineNames = [];
     for (const n of DANCE_SEQ) { const c = clipsAll.find(x => (x.name || '').toLowerCase() === n.toLowerCase()); if (c) { routineNames.push(c.name); routineClips[c.name] = prepClip(c); } }
     if (!routineNames.length && clipsAll.length) { for (const c of clipsAll.slice(-4)) { routineNames.push(c.name); routineClips[c.name] = prepClip(c); } }
-    // lịch phát: mỗi điệu giữ DANCE_LOOPS vòng — số phách = thời lượng clip × (120/60) × số vòng (làm tròn phách)
+    // lịch phát: mỗi điệu DANCE_LOOPS vòng ở tốc độ DANCE_SPEED — số phách = thời lượng clip × (120/60) × vòng / tốc độ
     routinePlan = routineNames.map((n) => {
       const d = routineClips[n]?.duration || 4;
-      return { name: n, dur: d, beats: Math.max(4, Math.round(d * (DANCE_REF_BPM / 60) * DANCE_LOOPS)) };
+      return { name: n, dur: d, beats: Math.max(3, Math.round(d * (DANCE_REF_BPM / 60) * DANCE_LOOPS / DANCE_SPEED)) };
     });
     routineTotalBeats = routinePlan.reduce((s, r) => s + r.beats, 0) || 1;
     loaded = true;
@@ -754,6 +777,9 @@ const engine = (() => {
 
   function makePlate(e, idx, info) {
     const center = idx === 0;
+    const sig = `${center ? 1 : 0}|${idx}|${info.nickname || ''}|${info.code || ''}|${info.xp || 0}`;
+    if (e.plateSig === sig) return;   // không dựng lại DOM mỗi lần state LIVE cập nhật (đỡ giật)
+    e.plateSig = sig;
     e.plate.classList.toggle('center', center);
     e.plate.style.zIndex = String(80 - idx);
     e.plate.innerHTML = `${center ? '<span class="pl-crown">👑 CENTER</span>' : ''}<div class="pl-pill"><b>${esc(info.nickname)}</b>${info.code ? `<i>#${esc(info.code)}</i>` : ''}<em>LV ${1 + Math.floor((info.xp || 0) / 100)}</em></div>`;
@@ -766,6 +792,8 @@ const engine = (() => {
       tx: 0, tz: 0.35, ry: 0, popT: 0, hopT: 0, hopDur: 0.6, hopH: 0.16, ready: false, readyResolve: null, plateLift: 0.24, sizeK: 1,
     };
     e.root.position.set(0, 0, 0.6);
+    // bóng đổ blob nhẹ dưới chân (thay shadow map để đỡ nặng GPU)
+    try { if (!blobShadow) blobShadow = makeBlobShadow(); e.blob = new THREE.Mesh(blobShadow.geo, blobShadow.mat); e.blob.rotation.x = -Math.PI / 2; e.blob.position.set(0, 0.016, 0); e.blob.renderOrder = 1; e.root.add(e.blob); } catch { /* ignore */ }
     e.plate = document.createElement('div');
     e.plate.className = 'plate'; e.plate.style.opacity = '0';
     $('plates').appendChild(e.plate);
@@ -912,17 +940,42 @@ const engine = (() => {
 
   function tick() {
     requestAnimationFrame(tick);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rawDt = clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
     const now = performance.now(), et = clock.elapsedTime;
+    // tự động hạ độ phân giải render khi máy yếu/chậm (giữ chuyển động mượt, đỡ đơ giật).
+    // Bỏ qua ~10s đầu / lúc còn tải model nhân vật và các khung hình khựng bất thường để không hạ nhầm.
+    let loadingChar = false;
+    for (const e of chars.values()) { if (!e.ready) { loadingChar = true; break; } }
+    if (et < 10 || loadingChar) { perfAcc = 0; perfN = 0; perfGood = 0; }
+    else if (rawDt > 0.002 && rawDt < 0.25) { perfAcc += rawDt; perfN++; }
+    if (perfN >= 90) {
+      const avgMs = (perfAcc / perfN) * 1000; perfAcc = 0; perfN = 0;
+      let next = renderScale;
+      if (avgMs > 34) { next = Math.max(0.62, renderScale - 0.14); perfGood = 0; }
+      else if (avgMs > 24) { next = Math.max(0.7, renderScale - 0.1); perfGood = 0; }
+      else if (avgMs < 16.9 && renderScale < 1) { perfGood++; if (perfGood >= 2) { next = Math.min(1, renderScale + 0.08); perfGood = 0; } }
+      else perfGood = 0;
+      if (next !== renderScale) { renderScale = next; applyRenderScale(); }
+      if (window.__danceDebug !== 0) window.__stagePerf = { avgMs: +avgMs.toFixed(1), renderScale: +renderScale.toFixed(2) };
+    }
 
-    // ── nhịp vũ đạo chung của cả sàn: bám theo NHẠC nếu nhạc đang phát (bắt nhịp), không có nhạc thì theo đồng hồ nội bộ ──
+    // ── nhịp vũ đạo chung của cả sàn: đồng hồ mượt tự chạy theo thời gian thực rồi bám nhẹ về vị trí NHẠC (PLL) ──
+    // (không gán thẳng danceT = audio.currentTime vì currentTime nhảy từng nấc → hình bị giật; nhạc chững tạm thời cũng không làm đơ nhân vật)
     let mp = { pos: null, playing: false };
     try { mp = Music.position(); } catch { /* ignore */ }
     const musicSync = !!(mp.playing && mp.pos !== null && Music.cfg.sync !== false);
-    if (musicSync) danceT = mp.pos; else danceT += dt;
+    if (musicSync) {
+      danceT += dt;
+      const err = mp.pos - danceT;
+      if (Math.abs(err) > 0.9) danceT = mp.pos;                   // seek / nhạc lặp lại / lệch lớn → bám lại ngay
+      else danceT += err * Math.min(1, dt * (Math.abs(err) > 0.1 ? 5 : 2.2)); // lệch nhỏ → kéo về mượt, không giật
+    } else {
+      danceT += dt;
+    }
     const bpmNow = clamp(Number(Music.cfg.bpm) || 140, 60, 200);
     const beat = danceT * bpmNow / 60;          // số phách kể từ đầu (theo nhạc nếu có)
-    // Lịch vũ đạo: mọi điệu trong studio_poses.glb (7 điệu) — mỗi điệu 2 vòng, tốc độ clip = BPM/120 (chuẩn Dance Studio của web)
+    // Lịch vũ đạo: 7 điệu trong studio_poses.glb — mỗi điệu 1 vòng, tốc độ clip = BPM/120 × DANCE_SPEED (nhanh hơn 30%)
     const cur = routineAt(beat);
     const rName = cur ? cur.name : '', tIn = cur ? cur.clipTime : 0;
     const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
@@ -972,7 +1025,7 @@ const engine = (() => {
     camPos.set(rig.tx + Math.sin(rig.ang) * rig.r, rig.h, rig.tz + Math.cos(rig.ang) * rig.r);
     camTgt.set(rig.tx, rig.ty, rig.tz);
     camera.position.copy(camPos); camera.lookAt(camTgt);
-    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, clipSpeed: +(bpmNow / DANCE_REF_BPM).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
+    if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCycle: cur ? cur.cycle : -1, routineStep: cur ? cur.step : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, danceSpeed: DANCE_SPEED, clipSpeed: +(bpmNow / DANCE_REF_BPM * DANCE_SPEED).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
 
     for (const e of chars.values()) {
       const k = Math.min(1, dt * 5.5);
@@ -1121,9 +1174,13 @@ function applySettings() {
   if (!hasChars) $('empty-title').textContent = state.connected ? 'Đang chờ nhân vật lên sàn…' : 'Chưa có ai trên sàn nhảy';
 }
 
+let queueSig = '';
 function renderQueue() {
   if (!state) return;
   const q = state.queue || [];
+  const sig = q.slice(0, 6).map(x => x.nickname).join('|') + '|' + q.length;
+  if (sig === queueSig) return;   // hàng chờ không đổi → khỏi dựng lại DOM
+  queueSig = sig;
   $('queue-list').innerHTML = q.length ? q.slice(0, 6).map((x, i) => `<div class="queue-item"><span class="no">${i + 1}</span><span class="qi">${esc(x.nickname)}</span></div>`).join('') + (q.length > 6 ? `<div style="font-size:20px;color:rgba(255,255,255,.6);padding-top:4px">+${q.length - 6} người khác…</div>` : '') : '<div style="font-size:21px;color:rgba(255,255,255,.5)">Chưa có ai xếp hàng</div>';
 }
 
