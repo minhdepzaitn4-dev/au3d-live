@@ -1,0 +1,271 @@
+{
+ "generatedAt": "2027-01-01T02:20:56.089Z",
+ "count": 44,
+ "totalBytes": 31285452,
+ "clips": {
+  "aum_beethoven_b": {
+   "file": "dances/aum_beethoven_b.glb",
+   "duration": 278.41,
+   "channels": 25,
+   "bytes": 1677776
+  },
+  "aum_beethoven_g": {
+   "file": "dances/aum_beethoven_g.glb",
+   "duration": 278.38,
+   "channels": 25,
+   "bytes": 1677376
+  },
+  "aum_crooked_b": {
+   "file": "dances/aum_crooked_b.glb",
+   "duration": 211.03,
+   "channels": 25,
+   "bytes": 1273372
+  },
+  "aum_crooked_g": {
+   "file": "dances/aum_crooked_g.glb",
+   "duration": 211.1,
+   "channels": 25,
+   "bytes": 1273772
+  },
+  "aum_growl_b": {
+   "file": "dances/aum_growl_b.glb",
+   "duration": 109.42,
+   "channels": 25,
+   "bytes": 663756
+  },
+  "aum_growl_g": {
+   "file": "dances/aum_growl_g.glb",
+   "duration": 109.49,
+   "channels": 25,
+   "bytes": 664160
+  },
+  "aum_happy_b": {
+   "file": "dances/aum_happy_b.glb",
+   "duration": 205.56,
+   "channels": 25,
+   "bytes": 1240568
+  },
+  "aum_happy_g": {
+   "file": "dances/aum_happy_g.glb",
+   "duration": 205.63,
+   "channels": 25,
+   "bytes": 1240968
+  },
+  "aum_timber_b": {
+   "file": "dances/aum_timber_b.glb",
+   "duration": 208.63,
+   "channels": 25,
+   "bytes": 1258968
+  },
+  "aum_timber_g": {
+   "file": "dances/aum_timber_g.glb",
+   "duration": 208.69,
+   "channels": 25,
+   "bytes": 1259368
+  },
+  "aum_timber_double_b": {
+   "file": "dances/aum_timber_double_b.glb",
+   "duration": 204.1,
+   "channels": 25,
+   "bytes": 1231776
+  },
+  "aum_timber_double_g": {
+   "file": "dances/aum_timber_double_g.glb",
+   "duration": 205.69,
+   "channels": 25,
+   "bytes": 1241376
+  },
+  "a2s_boxibo_bo": {
+   "file": "dances/a2s_boxibo_bo.glb",
+   "duration": 84,
+   "channels": 25,
+   "bytes": 510944
+  },
+  "a2s_boxibo_nu": {
+   "file": "dances/a2s_boxibo_nu.glb",
+   "duration": 84,
+   "channels": 25,
+   "bytes": 510944
+  },
+  "a2s_ungquachung_bo": {
+   "file": "dances/a2s_ungquachung_bo.glb",
+   "duration": 78.05,
+   "channels": 25,
+   "bytes": 475364
+  },
+  "a2s_ungquachung_nu": {
+   "file": "dances/a2s_ungquachung_nu.glb",
+   "duration": 78.05,
+   "channels": 25,
+   "bytes": 475364
+  },
+  "a2s_growl_bo": {
+   "file": "dances/a2s_growl_bo.glb",
+   "duration": 149.33,
+   "channels": 25,
+   "bytes": 902960
+  },
+  "a2s_growl_nu": {
+   "file": "dances/a2s_growl_nu.glb",
+   "duration": 149.33,
+   "channels": 25,
+   "bytes": 902960
+  },
+  "a2s_timber_bo": {
+   "file": "dances/a2s_timber_bo.glb",
+   "duration": 127.38,
+   "channels": 25,
+   "bytes": 771360
+  },
+  "a2s_timber_nu": {
+   "file": "dances/a2s_timber_nu.glb",
+   "duration": 127.38,
+   "channels": 25,
+   "bytes": 771360
+  },
+  "a2s_boliqiu_bo": {
+   "file": "dances/a2s_boliqiu_bo.glb",
+   "duration": 136.84,
+   "channels": 25,
+   "bytes": 828164
+  },
+  "a2s_boliqiu_nu": {
+   "file": "dances/a2s_boliqiu_nu.glb",
+   "duration": 136.84,
+   "channels": 25,
+   "bytes": 828164
+  },
+  "a2s_shakeit_bo": {
+   "file": "dances/a2s_shakeit_bo.glb",
+   "duration": 141.18,
+   "channels": 25,
+   "bytes": 854160
+  },
+  "a2s_shakeit_nu": {
+   "file": "dances/a2s_shakeit_nu.glb",
+   "duration": 141.18,
+   "channels": 25,
+   "bytes": 854160
+  },
+  "a2d_boliqiu_bo": {
+   "file": "dances/a2d_boliqiu_bo.glb",
+   "duration": 136.84,
+   "channels": 25,
+   "bytes": 828164
+  },
+  "a2d_boliqiu_nu": {
+   "file": "dances/a2d_boliqiu_nu.glb",
+   "duration": 136.84,
+   "channels": 25,
+   "bytes": 828164
+  },
+  "a2d_leavethedoor_bo": {
+   "file": "dances/a2d_leavethedoor_bo.glb",
+   "duration": 168.65,
+   "channels": 25,
+   "bytes": 1018972
+  },
+  "a2d_leavethedoor_nu": {
+   "file": "dances/a2d_leavethedoor_nu.glb",
+   "duration": 168.65,
+   "channels": 25,
+   "bytes": 1018972
+  },
+  "a2d_shakeit_bo": {
+   "file": "dances/a2d_shakeit_bo.glb",
+   "duration": 141.18,
+   "channels": 25,
+   "bytes": 854160
+  },
+  "a2d_shakeit_nu": {
+   "file": "dances/a2d_shakeit_nu.glb",
+   "duration": 141.18,
+   "channels": 25,
+   "bytes": 854160
+  },
+  "a2d_xuewu_bo": {
+   "file": "dances/a2d_xuewu_bo.glb",
+   "duration": 168.39,
+   "channels": 25,
+   "bytes": 1017364
+  },
+  "a2d_xuewu_nu": {
+   "file": "dances/a2d_xuewu_nu.glb",
+   "duration": 168.39,
+   "channels": 25,
+   "bytes": 1017364
+  },
+  "a2e_sajiao_nam": {
+   "file": "dances/a2e_sajiao_nam.glb",
+   "duration": 8.83,
+   "channels": 25,
+   "bytes": 60080
+  },
+  "a2e_sajiao_nu": {
+   "file": "dances/a2e_sajiao_nu.glb",
+   "duration": 8.83,
+   "channels": 25,
+   "bytes": 60080
+  },
+  "a2e_kaixin_nam": {
+   "file": "dances/a2e_kaixin_nam.glb",
+   "duration": 4.67,
+   "channels": 25,
+   "bytes": 34852
+  },
+  "a2e_kaixin_nu": {
+   "file": "dances/a2e_kaixin_nu.glb",
+   "duration": 3.17,
+   "channels": 25,
+   "bytes": 26020
+  },
+  "a2e_baifo_nam": {
+   "file": "dances/a2e_baifo_nam.glb",
+   "duration": 7.3,
+   "channels": 25,
+   "bytes": 50880
+  },
+  "a2e_baifo_nu": {
+   "file": "dances/a2e_baifo_nu.glb",
+   "duration": 7.3,
+   "channels": 25,
+   "bytes": 50880
+  },
+  "a2e_zoukai_nam": {
+   "file": "dances/a2e_zoukai_nam.glb",
+   "duration": 5.33,
+   "channels": 25,
+   "bytes": 38852
+  },
+  "a2e_zoukai_nu": {
+   "file": "dances/a2e_zoukai_nu.glb",
+   "duration": 5.33,
+   "channels": 25,
+   "bytes": 38852
+  },
+  "finish_chien_thang_nam": {
+   "file": "dances/finish_chien_thang_nam.glb",
+   "duration": 2,
+   "channels": 25,
+   "bytes": 18808
+  },
+  "finish_chien_thang_nu": {
+   "file": "dances/finish_chien_thang_nu.glb",
+   "duration": 3.83,
+   "channels": 25,
+   "bytes": 30032
+  },
+  "finish_quan_quan_nam": {
+   "file": "dances/finish_quan_quan_nam.glb",
+   "duration": 3.13,
+   "channels": 25,
+   "bytes": 25628
+  },
+  "finish_quan_quan_nu": {
+   "file": "dances/finish_quan_quan_nu.glb",
+   "duration": 2.83,
+   "channels": 25,
+   "bytes": 24028
+  }
+ }
+}

@@ -329,6 +329,42 @@ const DANCE_FADE = 0.16;     // giây trộn mượt khi đổi điệu (crossfa
 // 4 thứ tự xoay vòng khác nhau cho 7 điệu → mỗi vòng đổi thứ tự, nhìn không bị lặp khuôn
 const DANCE_ORDERS = [[0, 1, 2, 3, 4, 5, 6], [2, 5, 0, 3, 6, 1, 4], [1, 4, 6, 2, 5, 0, 3], [6, 3, 0, 5, 2, 4, 1]];
 
+// ── Toàn bộ vũ điệu tích hợp từ game-audition-live (Au Mobile + Au2) ──
+// File GLB nhỏ gọn (15fps, chỉ giữ xương Bip01 của rig) nằm ở /static/dances (tạo bằng scripts/build-dances.mjs).
+const DANCE_CATALOG = [
+  // Au Mobile: 6 điệu × nam/nữ (rig 35 xương → Bip01 khớp trực tiếp)
+  { id: 'aum_beethoven', key: 'beethoven', src: 'aum', label: 'Vũ Điệu Cổ Điển (Beethoven)' },
+  { id: 'aum_crooked', key: 'crooked', src: 'aum', label: 'Lắc Lư (Crooked)' },
+  { id: 'aum_growl', key: 'growl', src: 'aum', label: 'Hoang Dã (Growl)' },
+  { id: 'aum_happy', key: 'happy', src: 'aum', label: 'Vui Là Chính (Happy)' },
+  { id: 'aum_timber', key: 'timber', src: 'aum', label: 'Timber (Au Mobile)' },
+  { id: 'aum_timber_double', key: 'timber_double', src: 'aum', label: 'Timber Đôi (Au Mobile)' },
+  // Au2 đơn: 6 điệu × bo/nu (Bip001 → Bip01)
+  { id: 'a2s_boxibo', key: 'boxibo', src: 'a2s', label: 'Bối Bối (Boxibo)' },
+  { id: 'a2s_ungquachung', key: 'ungquachung', src: 'a2s', label: 'Ung Quả Chung' },
+  { id: 'a2s_growl', key: 'growl', src: 'a2s', label: 'Hoang Dã (Au2)' },
+  { id: 'a2s_timber', key: 'timber', src: 'a2s', label: 'Timber (Au2)' },
+  { id: 'a2s_boliqiu', key: 'boliqiu', src: 'a2s', label: 'Boliyu' },
+  { id: 'a2s_shakeit', key: 'shakeit', src: 'a2s', label: 'Shake It (Au2)' },
+  // Au2 đôi: 4 bài × bo/nu (dùng cho chế độ Nhảy đôi nam–nữ)
+  { id: 'a2d_boliqiu', key: 'boliqiu', src: 'a2d', label: 'Boliyu Đôi' },
+  { id: 'a2d_leavethedoor', key: 'leavethedoor', src: 'a2d', label: 'Leave The Door Đôi' },
+  { id: 'a2d_shakeit', key: 'shakeit', src: 'a2d', label: 'Shake It Đôi' },
+  { id: 'a2d_xuewu', key: 'xuewu', src: 'a2d', label: 'Xue Wu Đôi' },
+  // Au2 biểu cảm: 4 động tác × nam/nữ
+  { id: 'a2e_sajiao', key: 'sajiao', src: 'a2e', label: 'Biểu Cảm Sajiao', emote: true },
+  { id: 'a2e_kaixin', key: 'kaixin', src: 'a2e', label: 'Biểu Cảm Kaixin', emote: true },
+  { id: 'a2e_baifo', key: 'baifo', src: 'a2e', label: 'Biểu Cảm Baifo', emote: true },
+  { id: 'a2e_zoukai', key: 'zoukai', src: 'a2e', label: 'Biểu Cảm Zoukai', emote: true },
+];
+const DANCE_DOUBLES = ['boliqiu', 'leavethedoor', 'shakeit', 'xuewu'];   // 4 vũ điệu đôi Au2 (bo + nu)
+const FINISH_MOVES = ['chien_thang', 'quan_quan'];                      // 2 động tác Finish (chiến thắng / quán quân)
+const LONG_DANCE_BEATS = 56;   // mỗi vũ điệu dài ~24s ở 140 BPM rồi crossfade sang điệu kế
+const EMOTE_BEATS = 16;        // biểu cảm ngắn ~6.9s
+const DANCE_SFX = (src, gc) => src === 'aum' ? (gc === 'm' ? 'b' : 'g') : src === 'a2e' ? (gc === 'm' ? 'nam' : 'nu') : (gc === 'm' ? 'bo' : 'nu');
+// Thứ tự xen kẽ 7 điệu studio gốc của au3d.live với toàn bộ vũ điệu mới (mỗi vòng đảo thứ tự)
+const PLAN_ORDER = ['studio:ClubGroove_W06', 'a2s_boxibo', 'studio:LISA_Lalisa_01', 'aum_happy', 'studio:AESPA_NextLevel_01', 'a2s_boliqiu', 'studio:BLACKPINK_Fire_01', 'aum_beethoven', 'studio:ITZY_Wannabe_01', 'a2s_shakeit', 'studio:ClubGroove_M01', 'aum_crooked', 'studio:d_djmotion', 'a2s_ungquachung', 'aum_growl', 'a2s_growl', 'aum_timber', 'a2s_timber', 'aum_timber_double', 'a2d_boliqiu', 'a2d_shakeit', 'a2d_leavethedoor', 'a2d_xuewu', 'a2e_kaixin', 'a2e_sajiao', 'a2e_baifo', 'a2e_zoukai'];
+
 // ───────────────────────── trạng thái chung ─────────────────────────
 let state = null;
 let sceneName = '';
@@ -353,7 +389,53 @@ const engine = (() => {
   const v3 = new THREE.Vector3();
   const clock = new THREE.Clock();
   let blobShadow = null;
-  let danceT = 0, routineNames = [], routineClips = {}, routinePlan = [], routineTotalBeats = 1;
+  let danceT = 0, routineNames = [], routineClips = {}, routinePlan = [], routineTotalBeats = 1, routineLabels = [], danceFallbackKey = '';
+  let danceManifest = {}, danceLoader = null;
+  const danceLoading = new Map(), danceFailed = new Set();
+  let lastPreloadRoutine = '', forcedDance = null;
+  // nạp / chuẩn bị clip vũ điệu mới (từ /static/dances)
+  function prepDanceClip(clip, key) {
+    const c = clip.clone(); c.name = key;
+    for (const tr of c.tracks) {
+      if (tr.name.endsWith('Bip01.position')) {
+        const vals = new Float32Array(tr.values.length);
+        for (let i = 0; i < vals.length; i++) vals[i] = tr.values[i] * 0.426;
+        tr.values = vals;
+      }
+    }
+    return c;
+  }
+  function ensureDanceClip(key, url) {
+    if (routineClips[key]) return routineClips[key];
+    if (danceFailed.has(key) || danceLoading.has(key)) return null;
+    if (!danceLoader) danceLoader = new GLTFLoader();
+    const p = danceLoader.loadAsync(url).then((gltf) => {
+      const raw = (gltf.animations || [])[0];
+      if (!raw) throw new Error('Không có animation');
+      const clip = prepDanceClip(raw, key);
+      routineClips[key] = clip;
+      return clip;
+    }).catch((err) => { danceFailed.add(key); console.warn('[dance] lỗi tải', url, err?.message || err); return null; }).finally(() => danceLoading.delete(key));
+    danceLoading.set(key, p);
+    return null;
+  }
+  function ensureLongClip(def, gc) {
+    if (!def) return null;
+    const key = def.id + ':' + gc;
+    return ensureDanceClip(key, '/static/dances/' + def.id + '_' + DANCE_SFX(def.src, gc) + '.glb');
+  }
+  function ensureFinishClip(move, gc) {
+    const key = 'finish:' + move + ':' + gc;
+    return ensureDanceClip(key, '/static/dances/finish_' + move + '_' + (gc === 'm' ? 'nam' : 'nu') + '.glb');
+  }
+  function ensureDoubleClip(dk, gc) {
+    const key = 'a2d:' + dk + ':' + gc;
+    return ensureDanceClip(key, '/static/dances/a2d_' + dk + '_' + (gc === 'm' ? 'bo' : 'nu') + '.glb');
+  }
+  function preloadRoutine(r) {
+    if (r && r.kind === 'long' && r.def) { ensureLongClip(r.def, 'm'); ensureLongClip(r.def, 'f'); }
+  }
+  function preloadFinishClips() { for (const mv of FINISH_MOVES) { ensureFinishClip(mv, 'm'); ensureFinishClip(mv, 'f'); } }
   // Lịch vũ đạo: mỗi điệu 1 vòng (DANCE_LOOPS) ở tốc độ DANCE_SPEED; clip trôi (60/120)×DANCE_SPEED giây mỗi phách nhạc.
   // Mỗi vòng (cycle) đổi thứ tự theo DANCE_ORDERS để không bị lặp lại cùng trình tự động tác.
   function routineAt(beat) {
@@ -361,14 +443,23 @@ const engine = (() => {
     const total = routineTotalBeats || 1;
     const cyc = Math.floor(beat / total);
     const b = ((beat % total) + total) % total;
-    let seq = DANCE_ORDERS[((cyc % DANCE_ORDERS.length) + DANCE_ORDERS.length) % DANCE_ORDERS.length].filter(i => i < routinePlan.length);
-    if (seq.length !== routinePlan.length) seq = routinePlan.map((_, i) => i);
+    const N = routinePlan.length;
+    const rot = ((cyc * 7) % N + N) % N;   // mỗi vòng xoay thứ tự vũ điệu (7 là số nguyên tố với 27) → không lặp khuôn
+    const secPerBeat = 60 / DANCE_REF_BPM * DANCE_SPEED;
     let pos = 0;
-    for (let k = 0; k < seq.length; k++) {
-      const idx = seq[k], r = routinePlan[idx];
+    for (let k = 0; k < N; k++) {
+      const idx = (k + rot) % N, r = routinePlan[idx];
       if (b < pos + r.beats) {
         const lb = b - pos;
-        return { idx, name: r.name, dur: r.dur, clipTime: (lb * 60 / DANCE_REF_BPM * DANCE_SPEED) % r.dur, localBeat: lb, slotBeats: r.beats, cycle: cyc, step: k };
+        let ctime;
+        if (r.kind === 'studio') ctime = (lb * secPerBeat) % r.dur;
+        else {
+          // vũ điệu dài: mỗi vòng bắt đầu ở một đoạn khác nhau để xem được hết bài (không chỉ 24s đầu)
+          const dur = Math.max(1, r.dur);
+          const off = cyc === 0 ? 0 : Math.abs((cyc * 43 + idx * 17) % Math.max(1, dur - 2));
+          ctime = (off + lb * secPerBeat) % dur;
+        }
+        return { idx, routine: r, name: r.name, dur: r.dur, clipTime: ctime, localBeat: lb, slotBeats: r.beats, cycle: cyc, step: k };
       }
       pos += r.beats;
     }
@@ -394,7 +485,7 @@ const engine = (() => {
   let partyInfo = null;     // { host:{userId,uniqueId,nickname}, scene, sceneName, endsAt (Date.now) }
   let partyPedestal = null;
   let fxDbgT = 0, danceDbgT = 0;   // cập nhật debug 5 lần/giây (không tạo rác mỗi khung hình → đỡ giật)
-  const FINISH_X = [-0.62, -0.21, 0.21, 0.62], TRIO_X = [-0.68, 0, 0.68], DUO_X = [-0.46, 0.46];
+  const FINISH_X = [-0.62, -0.21, 0.21, 0.62], FINISH_X2 = [-0.38, 0.38], FINISH_X3 = [-0.62, 0, 0.62], TRIO_X = [-0.68, 0, 0.68], DUO_X = [-0.46, 0.46];
   function syncFxDebug() {
     const dbg = fxDebug();
     if (window.__stageFx) Object.assign(window.__stageFx, dbg); else window.__stageFx = dbg;
@@ -904,14 +995,31 @@ const engine = (() => {
     if (!rigTpl.female && !rigTpl.male) throw new Error('Không tải được rig nhân vật');
     // danh sách vũ đạo dùng chung cho cả sàn (theo thứ tự ưu tiên có trong studio_poses)
     routineNames = [];
+    routineClips = {};
+    routinePlan = [];
     for (const n of DANCE_SEQ) { const c = clipsAll.find(x => (x.name || '').toLowerCase() === n.toLowerCase()); if (c) { routineNames.push(c.name); routineClips[c.name] = prepClip(c); } }
     if (!routineNames.length && clipsAll.length) { for (const c of clipsAll.slice(-4)) { routineNames.push(c.name); routineClips[c.name] = prepClip(c); } }
-    // lịch phát: mỗi điệu DANCE_LOOPS vòng ở tốc độ DANCE_SPEED — số phách = thời lượng clip × (120/60) × vòng / tốc độ
-    routinePlan = routineNames.map((n) => {
+    danceFallbackKey = routineNames[0] || '';
+    // manifest thời lượng các vũ điệu mới (public/static/dances/manifest.json)
+    try { const mf = await fetch('/static/dances/manifest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null); if (mf?.clips) danceManifest = mf.clips; } catch { /* dùng thời lượng ước lượng */ }
+    // lịch phát: 7 điệu studio gốc + toàn bộ vũ điệu Au Mobile/Au2 (đơn, đôi, biểu cảm) + Finish
+    const planByKey = new Map();
+    for (const n of routineNames) {
       const d = routineClips[n]?.duration || 4;
-      return { name: n, dur: d, beats: Math.max(3, Math.round(d * (DANCE_REF_BPM / 60) * DANCE_LOOPS / DANCE_SPEED)) };
-    });
+      planByKey.set('studio:' + n, { id: 'studio:' + n, kind: 'studio', clipName: n, label: n, name: n, dur: d, beats: Math.max(3, Math.round(d * (DANCE_REF_BPM / 60) * DANCE_LOOPS / DANCE_SPEED)) });
+    }
+    for (const def of DANCE_CATALOG) {
+      const dm = danceManifest[def.id + '_' + DANCE_SFX(def.src, 'm')]?.duration || 0;
+      const df = danceManifest[def.id + '_' + DANCE_SFX(def.src, 'f')]?.duration || 0;
+      const durMax = Math.max(dm, df, def.emote ? 4 : 30);
+      planByKey.set(def.id, { id: def.id, kind: 'long', def, label: def.label, name: def.label, dur: durMax, beats: def.emote ? EMOTE_BEATS : LONG_DANCE_BEATS });
+    }
+    for (const id of PLAN_ORDER) { const r = planByKey.get(id); if (r) { routinePlan.push(r); planByKey.delete(id); } }
+    for (const [, r] of planByKey) routinePlan.push(r);   // điệu nào chưa có trong PLAN_ORDER thì nối sau
+    if (!routinePlan.length) routinePlan.push({ id: 'studio:fallback', kind: 'studio', clipName: danceFallbackKey, label: 'Dance', name: 'Dance', dur: 4, beats: 8 });
     routineTotalBeats = routinePlan.reduce((s, r) => s + r.beats, 0) || 1;
+    routineLabels = routinePlan.map(r => r.name);
+    try { preloadRoutine(routinePlan[0]); preloadRoutine(routinePlan[1]); } catch { /* ignore */ }
     loaded = true;
     $('boot-note').classList.add('hidden');
     requestAnimationFrame(tick);
@@ -1172,9 +1280,21 @@ const engine = (() => {
     const bpmNow = clamp(Number(Music.cfg.bpm) || 140, 60, 200);
     const beat = danceT * bpmNow / 60;          // số phách kể từ đầu (theo nhạc nếu có)
     // Lịch vũ đạo: 7 điệu trong studio_poses.glb — mỗi điệu 1 vòng, tốc độ clip = BPM/120 × DANCE_SPEED (nhanh hơn 30%)
-    const cur = routineAt(beat);
+    let cur = routineAt(beat);
+    if (forcedDance) {
+      const r = forcedDance.r;
+      const t = ((now - forcedDance.t0) / 1000) % Math.max(1, r.dur);
+      cur = { idx: routinePlan.indexOf(r), routine: r, name: r.name, dur: r.dur, clipTime: t, localBeat: 0, slotBeats: 0, cycle: 0, step: 0 };
+    }
     const rName = cur ? cur.name : '', tIn = cur ? cur.clipTime : 0;
     const beatPulse = Math.pow(1 - (beat % 1), 3); // =1 ngay khi trúng phách, tắt dần trong phách
+    // tải trước vũ điệu hiện tại + kế tiếp (nền) để đổi điệu không bị khựng
+    if (cur?.routine && cur.routine.id !== lastPreloadRoutine) {
+      lastPreloadRoutine = cur.routine.id;
+      preloadRoutine(cur.routine);
+      const N = routinePlan.length;
+      if (N > 1) { const rot = ((cur.cycle * 7) % N + N) % N; preloadRoutine(routinePlan[(cur.step + 1 + rot) % N]); }
+    }
 
     const sp = activeSpecial(now);
     if (fxSpecial && !sp) { fxSpecial = null; syncFxDebug(); }
@@ -1252,7 +1372,7 @@ const engine = (() => {
     if (fxDbgT >= 0.2) { fxDbgT = 0; syncFxDebug(); }
     if (danceDbgT >= 0.2) {
       danceDbgT = 0;
-      if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCycle: cur ? cur.cycle : -1, routineStep: cur ? cur.step : -1, routineCount: routinePlan.length, routineList: routinePlan.map(r => r.name), slotBeats: cur ? cur.slotBeats : 0, tIn, danceSpeed: DANCE_SPEED, clipSpeed: +(bpmNow / DANCE_REF_BPM * DANCE_SPEED).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
+      if (window.__danceDebug !== 0) { window.__danceState = { musicSync, pos: mp.pos, beat, rName, routineIdx: cur ? cur.idx : -1, routineCycle: cur ? cur.cycle : -1, routineStep: cur ? cur.step : -1, routineCount: routinePlan.length, routineList: routineLabels, routineId: cur?.routine?.id || '', routineKind: cur?.routine?.kind || '', slotBeats: cur ? cur.slotBeats : 0, tIn, danceSpeed: DANCE_SPEED, clipSpeed: +(bpmNow / DANCE_REF_BPM * DANCE_SPEED).toFixed(3), bpm: bpmNow, musicMode: Music.mode, camera: mode, camMode, camPos: [+camPos.x.toFixed(2), +camPos.y.toFixed(2), +camPos.z.toFixed(2)], camTgt: [+camTgt.x.toFixed(2), +camTgt.y.toFixed(2), +camTgt.z.toFixed(2)], camRig: { r: +rig.r.toFixed(2), ang: +rig.ang.toFixed(2), h: +rig.h.toFixed(2) } }; }
     }
 
     const partyOn = !!(partyInfo && Date.now() < partyInfo.endsAt);
@@ -1271,7 +1391,7 @@ const engine = (() => {
         const si = sp.ids.indexOf(e.id);
         if (sp.type === 'dance' || sp.type === 'finish') {
           if (si >= 0) {
-            if (sp.type === 'finish') { tx = FINISH_X[Math.min(si, 3)]; tz = 0.5; }
+            if (sp.type === 'finish') { const fxArr = sp.ids.length <= 1 ? [0] : sp.ids.length === 2 ? FINISH_X2 : sp.ids.length === 3 ? FINISH_X3 : FINISH_X; tx = fxArr[Math.min(si, 3)]; tz = 0.5; }
             else if (sp.mode === 'trio') { tx = TRIO_X[Math.min(si, 2)]; tz = si === 1 ? 0.58 : 0.46; }
             else { tx = DUO_X[Math.min(si, 1)]; tz = 0.52; }
             ry = 0;
@@ -1293,16 +1413,48 @@ const engine = (() => {
       if (e.hopT > 0) { e.hopT = Math.max(0, e.hopT - dt); const p = 1 - e.hopT / e.hopDur; hop = Math.sin(Math.max(0, Math.min(1, p)) * Math.PI) * e.hopH; }
       if (e.ready) {
         // điệu nhảy: mặc định theo đồng hồ chung của sàn; nhân vật trong hiệu ứng nhảy điệu riêng (Finish / đôi / ba / DJ)
-        let wantClip = rName, wantT = tIn;
-        if (sp && sp.type !== 'party' && sp.ids.includes(e.id)) {
-          const clipKey = sp.type === 'dance' ? (sp.mode === 'trio' ? 'trio' : 'duo') : sp.type;
-          const sn = SPECIAL_CLIP[clipKey] || '';
-          const sclip = sn ? routineClips[sn] : null;
-          if (sclip) {
-            const sdur = sclip.duration || 4;
-            const spd = sp.type === 'dj' ? 1.05 : sp.type === 'finish' ? 1.35 : 1.2;
-            wantClip = sn; wantT = ((now - sp.t0) / 1000 * spd) % sdur;
+        // điệu nhảy: theo lịch chung; vũ điệu mới tải theo giới tính (nam/nữ), chưa tải xong thì tạm nhảy điệu studio
+        let wantClip = '', wantT = 0;
+        if (cur && cur.routine) {
+          const rr = cur.routine;
+          if (rr.kind === 'studio') {
+            wantClip = rr.clipName;
+            wantT = cur.clipTime % (routineClips[rr.clipName]?.duration || rr.dur || 4);
+          } else {
+            const gc = e.gender === 'male' ? 'm' : 'f';
+            const key = rr.def.id + ':' + gc;
+            const cc = routineClips[key];
+            if (cc) { wantClip = key; wantT = cur.clipTime % (cc.duration || rr.dur || 30); }
+            else {
+              ensureLongClip(rr.def, gc);
+              wantClip = danceFallbackKey; wantT = (beat * (60 / DANCE_REF_BPM) * DANCE_SPEED) % (routineClips[danceFallbackKey]?.duration || 4);
+            }
           }
+        }
+        if (sp && sp.type !== 'party' && sp.ids.includes(e.id)) {
+          const gc = e.gender === 'male' ? 'm' : 'f';
+          let sKey = '', sT = 0;
+          if (sp.type === 'finish') {
+            const mv = sp.move || FINISH_MOVES[0];
+            const fk = 'finish:' + mv + ':' + gc;
+            const fc = routineClips[fk] || ensureFinishClip(mv, gc);
+            if (fc) { sKey = fk; sT = ((now - sp.t0) / 1000 * 1.12) % (fc.duration || 3); }
+          } else if (sp.type === 'dance' && sp.mode === 'duo' && sp.doubleKey) {
+            const dk = 'a2d:' + sp.doubleKey + ':' + gc;
+            const dc = routineClips[dk] || ensureDoubleClip(sp.doubleKey, gc);
+            if (dc) { sKey = dk; sT = ((now - sp.t0) / 1000 * 1.2) % (dc.duration || 120); }
+            else if (routineClips.LISA_Lalisa_01) { sKey = 'LISA_Lalisa_01'; sT = ((now - sp.t0) / 1000 * 1.2) % (routineClips.LISA_Lalisa_01.duration || 4); }
+          } else {
+            const clipKey = sp.type === 'dance' ? (sp.mode === 'trio' ? 'trio' : 'duo') : sp.type;
+            const sn = SPECIAL_CLIP[clipKey] || '';
+            const sclip = sn ? routineClips[sn] : null;
+            if (sclip) {
+              const sdur = sclip.duration || 4;
+              const spd = sp.type === 'dj' ? 1.05 : sp.type === 'finish' ? 1.35 : 1.2;
+              sKey = sn; sT = ((now - sp.t0) / 1000 * spd) % sdur;
+            }
+          }
+          if (sKey) { wantClip = sKey; wantT = sT; }
         }
         if (wantClip && e.mixer) {
           if (e.curClip !== wantClip || !e.action) setRoutineAction(e, wantClip);
@@ -1431,6 +1583,17 @@ const engine = (() => {
   function fxStart(def = {}) {
     const dur = Number(def.duration) ? Number(def.duration) * 1000 : Math.max(500, Number(def.durationMs) || 5000);
     fxSpecial = { type: def.type || 'dance', mode: def.mode || '', ids: (def.ids || []).filter(Boolean).slice(0, 4), until: performance.now() + dur, t0: performance.now() };
+    // Finish: mỗi lần chọn 1 trong 2 động tác chiến thắng thật (chiến thắng / quán quân) theo giới tính
+    if (fxSpecial.type === 'finish') { fxSpecial.move = FINISH_MOVES[Math.floor(Math.random() * FINISH_MOVES.length)]; preloadFinishClips(); }
+    // Nhảy đôi nam–nữ: dùng 1 trong 4 vũ điệu đôi Au2 thật (bản bo cho nam, nu cho nữ)
+    if (fxSpecial.type === 'dance' && fxSpecial.mode === 'duo' && fxSpecial.ids.length === 2) {
+      const cs = fxSpecial.ids.map(id => chars.get(id)).filter(Boolean);
+      const g0 = cs[0]?.gender === 'male', g1 = cs[1]?.gender === 'male';
+      if (cs.length === 2 && g0 !== g1) {
+        fxSpecial.doubleKey = DANCE_DOUBLES[Math.floor(Math.random() * DANCE_DOUBLES.length)];
+        ensureDoubleClip(fxSpecial.doubleKey, 'm'); ensureDoubleClip(fxSpecial.doubleKey, 'f');
+      }
+    }
     syncFxDebug();
   }
   function setParty(info) {
@@ -1509,14 +1672,25 @@ const engine = (() => {
     }
   }
   function fxClear() { fxSpecial = null; camOverride = null; syncFxDebug(); }
+  // (debug) ép cả sàn nhảy 1 vũ điệu cụ thể để kiểm tra nhanh — setForcedDance(null) để quay lại lịch tự động
+  function setForcedDance(id) {
+    if (!id) { forcedDance = null; return true; }
+    const r = routinePlan.find(x => x.id === id || x.clipName === id);
+    forcedDance = r ? { r, t0: performance.now() } : null;
+    if (r) preloadRoutine(r);
+    return !!r;
+  }
+  const getDanceList = () => routinePlan.map(r => ({ id: r.id, kind: r.kind, label: r.label, dur: r.dur, beats: r.beats }));
 
   return {
     init, setCharacters, cheer, setCamera, setScene,
     setThemeColors: (c1, c2, c3) => setThemeColors(c1, c2, c3),
     applyMusic: (m) => { try { Music.apply(m || {}); } catch (e) { console.warn('[music]', e); } },
     fxZoom, fxStart, fxParty: setParty, capturePhoto, recordVideo, fxClear, getFxDebug: fxDebug,
+    setForcedDance, getDanceList,
   };
 })();
+window.__stageEngine = engine;   // hook debug/kiểm thử (vd ép vũ điệu: __stageEngine.setForcedDance('a2s_boxibo'))
 
 // ───────────────────────── giao diện LIVE (không còn khung bình luận / phiên live) ─────────────────────────
 // Đổi sàn diễn: 'mix' (hộp đêm neon) hoặc 1 trong 31 sân Party — mỗi sàn là cảnh 3D thật với hiệu ứng riêng (stage-world.js)

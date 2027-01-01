@@ -361,7 +361,7 @@
             <label class="chk"><input type="checkbox" id="ls-mu-sync" /> Vũ đạo bám theo nhạc (bắt nhịp)</label>
             <p class="hint">
               • Nhân vật nhảy <b>đồng bộ</b> theo đồng hồ của nhạc (cùng điệu, cùng phách); sàn &amp; đèn nhấp sáng theo từng phách (BPM).<br>
-              • <b>Vũ đạo:</b> dùng đủ <b>7 điệu nhảy</b> trong <code>studio_poses</code> của au3d.live (mỗi điệu 1 vòng, chuyển mượt 0.16s, đổi thứ tự mỗi vòng để không lặp); tốc độ clip = <b>BPM/120 × 1.3</b> (nhanh hơn 30%, tổng 1.517× ở 140 BPM); đồng hồ vũ đạo mượt bám nhạc (PLL) — nhập đúng BPM bài nhạc (bài mặc định ~140) để nhảy trúng phách.<br>
+              • <b>Vũ đạo:</b> <b>27 vũ điệu</b> xoay vòng tự động — 7 điệu <code>studio_poses</code> của au3d.live + <b>20 vũ điệu tích hợp từ game-audition-live</b> (6 Au Mobile, 6 Au2 đơn, 4 Au2 đôi, 4 biểu cảm; đã retarget về rig Bip01, tải lazy + preload; nam/nữ mỗi người nhảy bản giới tính mình). Chế độ <b>Nhảy đôi nam–nữ</b> dùng thật 4 vũ điệu đôi Au2; <b>Finish</b> dùng 2 động tác chiến thắng thật. Chuyển điệu mượt 0.16s, tốc độ clip = <b>BPM/120 × 1.3</b> (tổng 1.517× ở 140 BPM), đồng hồ vũ đạo mượt bám nhạc (PLL).<br>
               • <b>Bài mặc định:</b> <i>Nhạc Remix TikTok 2027 — Top 20 Nhạc Hot TikTok (Ness Remix)</i> (đã chuẩn hoá âm lượng, 47:44).<br>
               • <b>YouTube:</b> cần video cho phép nhúng; video lỗi / chặn nhúng sẽ <b>tự bỏ qua sang bài kế tiếp</b> trong danh sách; nếu tất cả đều lỗi thì tự chuyển sang beat nội bộ để nhân vật vẫn có nhạc mà nhảy.<br>
               • Trình duyệt thường chặn tự phát: trên màn hình hiện nút <b>“🎵 Bấm để bật nhạc”</b> (OBS Browser tự phát được, không cần bấm).<br>
