@@ -1043,6 +1043,14 @@ async function handleAdminApi(req, res, url) {
     live.endParty();
     return sendJson(res, 200, { ok: true, live: live.publicState(true) });
   }
+  if (p === '/api/admin/live/fx/skip' && m === 'POST') {
+    live.skipMode();
+    return sendJson(res, 200, { ok: true, live: live.publicState(true) });
+  }
+  if (p === '/api/admin/live/fx/clear' && m === 'POST') {
+    live.clearModes();
+    return sendJson(res, 200, { ok: true, live: live.publicState(true) });
+  }
   if (p === '/api/admin/media/remove' && m === 'POST') {
     const body = await readJsonBody(req);
     const kind = body.kind === 'videos' ? 'videos' : 'photos';

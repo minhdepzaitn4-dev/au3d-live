@@ -195,6 +195,12 @@ export class LiveEngine {
     this.effect = null;
     this.party = null;
     this._partyTimer = null;
+    // hàng chờ chế độ: activeFx đang chạy · fxQueue chờ tới lượt · pairing đang chờ ghép đôi
+    this.activeFx = null;
+    this.fxQueue = [];
+    this.pairing = [];
+    this._modeTimer = null;
+    this._modeGap = false;
     this.profiles = new Map();     // userId -> { points, nametag, ring, partyPick, ledText, partnerUserId, ... }
     this._timers = new Set();
     this._djTimers = new Map();
@@ -309,6 +315,15 @@ export class LiveEngine {
       feed: this.feed.slice(0, forAdmin ? 60 : 25),
       effect: this.effect,
       party: pr,
+      modeQueue: {
+        active: this._modeItemPublic(this.activeFx),
+        queue: this.fxQueue.slice(0, 15).map(it => this._modeItemPublic(it)),
+        pairing: this.pairing.map(pi => ({
+          id: pi.id, code: pi.code, group: pi.group, type: pi.type, mode: pi.mode, label: pi.label, icon: pi.icon, title: pi.title,
+          user: this._pubUser(pi.user), gender: pi.actor.gender, genderText: this._pairText(pi.actor.gender),
+          needGender: pi.needGender, needText: this._pairText(pi.needGender), createdAt: pi.createdAt, durationMs: pi.durationMs,
+        })),
+      },
       scene: this.activeScene(),
       title: this.settings.title,
       subtitle: this.settings.subtitle,
@@ -633,73 +648,183 @@ export class LiveEngine {
     return '';
   }
 
-  // ───────────────────────── chạy hành động (lệnh điểm / quà tặng) ─────────────────────────
-  _runAction(user, char, p, code, opts = {}) {
-    const actor = { id: char?.id || '', nickname: user.nickname, uniqueId: user.uniqueId, userId: user.userId };
-    const emit = (action, title, subtitle) => {
-      const ev = { kind: 'fx', action, title, subtitle, nickname: user.nickname, uniqueId: user.uniqueId, at: now() };
-      this.effect = { id: uid(), kind: 'fx', ...ev };
-      this._emitEvent(ev);
+  // ───────────────────────── hàng chờ chế độ (mode queue) ─────────────────────────
+  // Mỗi chế độ (zoom, finish, ảnh, video, nhảy đôi/ba, DJ, LED, center, đổi đồ/nam-nữ…) chạy lần lượt theo hàng chờ,
+  // xếp sau lượt tặng quà / lệnh điểm trước đó (đúng Hướng dẫn). Chế độ đôi chưa chọn @bạn nhảy sẽ vào "chờ ghép cặp".
+  _modeMeta(code, opts = {}) {
+    const M = {
+      zoom: { type: 'zoom', label: 'Zoom', icon: '🔍', dur: 4200, title: '🔍 CẬN CẢNH' },
+      finish: { type: 'finish', label: 'Finish', icon: '💥', dur: 18500, title: '💥 FINISH!' },
+      photo_single: { type: 'photo', mode: 'single', label: 'Ảnh đơn 2K', icon: '📸', dur: 4500, title: '📸 CHỤP ẢNH 2K' },
+      photo_duo: { type: 'photo', mode: 'duo', label: 'Ảnh đôi 2K', icon: '📸', dur: 5000, title: '📸 CHỤP ẢNH ĐÔI 2K', duo: 'photo' },
+      photo_room: { type: 'photo', mode: 'room', label: 'Ảnh cả phòng', icon: '📸', dur: 5000, title: '📸 CHỤP ẢNH CẢ PHÒNG 2K' },
+      video_single: { type: 'video', mode: 'single', label: 'Video 20s', icon: '🎬', dur: 23500, title: '🎬 QUAY VIDEO' },
+      video_duo: { type: 'video', mode: 'duo', label: 'Video đôi', icon: '🎬', dur: 24000, title: '🎬 QUAY VIDEO ĐÔI', duo: 'video' },
+      dance_duo: { type: 'dance', mode: 'duo', label: 'Nhảy đôi', icon: '💃', dur: 40500, title: '💃 NHẢY ĐÔI', duo: 'dance' },
+      dance_trio: { type: 'dance', mode: 'trio', label: 'Nhảy ba', icon: '🕺', dur: 40500, title: '🕺 NHẢY BA NGƯỜI' },
+      dj: { type: 'dj', label: 'Bàn DJ', icon: '🎧', dur: 90500, title: '🎧 BÀN DJ' },
+      led: { type: 'led', label: 'Màn LED', icon: '📺', dur: 9500, title: '📺 MÀN LED' },
+      center: { type: 'center', label: 'Center', icon: '👑', dur: 3500, title: '👑 VỊ TRÍ CENTER' },
+      slot_all: { type: 'change', slot: 'all', label: 'Đổi cả bộ', icon: '👗', dur: 2600, title: '✨ ĐỔI ĐỒ' },
+      slot_hair: { type: 'change', slot: 'hair', label: 'Đổi tóc', icon: '💇', dur: 2400, title: '✨ ĐỔI ĐỒ' },
+      slot_face: { type: 'change', slot: 'face', label: 'Đổi mặt', icon: '😊', dur: 2400, title: '✨ ĐỔI ĐỒ' },
+      slot_top: { type: 'change', slot: 'top', label: 'Đổi áo', icon: '👕', dur: 2400, title: '✨ ĐỔI ĐỒ' },
+      slot_pants: { type: 'change', slot: 'pants', label: 'Đổi quần/váy', icon: '👖', dur: 2400, title: '✨ ĐỔI ĐỒ' },
+      slot_shoes: { type: 'change', slot: 'shoes', label: 'Đổi giày', icon: '👟', dur: 2400, title: '✨ ĐỔI ĐỒ' },
+      slot_wing: { type: 'change', slot: 'wing', label: 'Đeo cánh', icon: '🪽', dur: 2600, title: '✨ ĐỔI ĐỒ' },
+      gender: { type: 'change', slot: 'gender', label: 'Đổi nam/nữ', icon: '🔄', dur: 2800, title: '✨ ĐỔI ĐỒ' },
     };
-    switch (code) {
-      case 'zoom': {
-        const dur = 4;
-        emit({ type: 'zoom', user: actor, duration: dur }, '🔍 CẬN CẢNH', `@${user.uniqueId} · ${dur}s`);
-        break;
+    const m = M[code];
+    if (!m) return null;
+    return { ...m, dur: Number(opts.durationMs) || m.dur };
+  }
+  _pubUser(u) { return { userId: u?.userId || '', uniqueId: u?.uniqueId || '', nickname: u?.nickname || 'Khách' }; }
+  _pairText(gender) { return String(gender || '').startsWith('male') ? 'Nam' : 'Nữ'; }
+  _modeItemPublic(it) {
+    if (!it) return null;
+    return {
+      id: it.id, code: it.code, type: it.type, mode: it.mode || '', label: it.label, icon: it.icon || '🎁', title: it.title || it.label,
+      slot: it.slot || '', user: this._pubUser(it.user), users: (it.users || []).map(u => ({ ...this._pubUser(u), gender: u.gender || '' })),
+      durationMs: it.durationMs, startedAt: it.startedAt || 0, endsAt: it.endsAt || 0, createdAt: it.createdAt || 0,
+      ...(it.endsAt ? { remainingMs: Math.max(0, it.endsAt - now()) } : {}),
+    };
+  }
+  // yêu cầu một chế độ → nếu là chế độ đôi chưa có @bạn nhảy thì vào hàng chờ ghép cặp, còn lại vào hàng chờ chế độ
+  _requestMode(user, char, p, code, opts = {}) {
+    const meta = this._modeMeta(code, opts);
+    if (!meta || !char) return;
+    const actor = { ...miniChar(char), gender: char.gender === 'male' ? 'male' : 'female' };
+    const base = { id: 'fx_' + uid(), code, type: meta.type, mode: meta.mode || '', label: meta.label, icon: meta.icon, title: meta.title, slot: meta.slot || '', user: { userId: user.userId, uniqueId: user.uniqueId, nickname: user.nickname }, durationMs: meta.dur, createdAt: now(), opts: { ...opts } };
+    if (meta.duo) {
+      let partner = null;
+      if (p?.partnerUserId) partner = this.characters.find(x => x.userId === p.partnerUserId && x.id !== char.id) || null;
+      if (partner) {
+        const pGender = partner.gender === 'male' ? 'male' : 'female';
+        this._pushModeQueue({ ...base, duo: meta.duo, users: [actor, { ...miniChar(partner), gender: pGender }] });
+        return;
       }
-      case 'slot_all': case 'slot_hair': case 'slot_face': case 'slot_top': case 'slot_pants': case 'slot_shoes': case 'slot_wing': case 'gender': {
-        const slot = code === 'gender' ? 'gender' : code.slice(5);
-        const r = this._changeSlot(char, slot);
-        if (!r.ok) { this._notice(`Không đổi được ${slot} cho @${user.uniqueId}`, 'warn'); break; }
+      const myGender = actor.gender;
+      const match = this.pairing.find(x => x.group === meta.duo && x.needGender === myGender && x.actor.userId !== user.userId);
+      if (match) {
+        this.pairing = this.pairing.filter(x => x !== match);
+        this._feed('system', { text: `💞 @${match.actor.uniqueId} & @${user.uniqueId} đã ghép đôi → ${meta.label}` });
+        this._emitEvent({ kind: 'fx', action: { type: 'pair_matched', mode: meta.duo, label: meta.label, users: [match.actor, actor].map(a => ({ nickname: a.nickname, uniqueId: a.uniqueId, gender: a.gender })) }, title: '💞 GHÉP ĐÔI THÀNH CÔNG', subtitle: `@${match.actor.uniqueId} & @${user.uniqueId} · ${meta.label}`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() });
+        this._pushModeQueue({ ...base, duo: meta.duo, users: [match.actor, actor], pair: true });
+        return;
+      }
+      const needGender = myGender === 'male' ? 'female' : 'male';
+      this.pairing.push({ id: 'pair_' + uid(), group: meta.duo, code, type: meta.type, mode: meta.mode || 'duo', label: meta.label, icon: meta.icon, title: meta.title, actor, user: base.user, durationMs: meta.dur, needGender, createdAt: now() });
+      this._feed('system', { text: `💞 @${user.uniqueId} (${this._pairText(myGender)}) đang chờ 1 bạn ${this._pairText(needGender)} ghép cặp · ${meta.label}` });
+      this._emitEvent({ kind: 'fx', action: { type: 'pair_wait', mode: meta.duo, label: meta.label, user: base.user, gender: myGender, needGender }, title: `💞 ${meta.label.toUpperCase()} · CHỜ GHÉP CẶP`, subtitle: `@${user.uniqueId} (${this._pairText(myGender)}) · chờ 1 bạn ${this._pairText(needGender)} ghép cặp`, nickname: user.nickname, uniqueId: user.uniqueId, at: now() });
+      this._emitState();
+      return;
+    }
+    this._pushModeQueue({ ...base, users: [actor] });
+  }
+  _pushModeQueue(item) {
+    const pos = this.fxQueue.length + (this.activeFx ? 2 : 1);
+    this.fxQueue.push(item);
+    this._feed('system', { text: `@${item.user.uniqueId} yêu cầu ${item.icon} ${item.label} → vào hàng chờ${this.activeFx ? ' (vị trí ' + Math.max(1, pos - 1) + ')' : ''}` });
+    this._emitState();
+    this._startNextMode();
+  }
+  _startNextMode() {
+    if (this.activeFx || this._modeGap) return;
+    while (this.fxQueue.length) {
+      const item = this.fxQueue.shift();
+      const actorChar = this.characters.find(c => c.id === item.users?.[0]?.id || c.userId === item.users?.[0]?.userId);
+      if (!actorChar) continue;   // nhân vật đã rời sàn → bỏ qua yêu cầu
+      item.users = (item.users || []).map((u, idx) => {
+        const c = this.characters.find(x => x.id === u.id || x.userId === u.userId) || (idx === 0 ? actorChar : null);
+        return c ? { ...miniChar(c), gender: c.gender === 'male' ? 'male' : 'female' } : null;
+      }).filter(Boolean);
+      item.startedAt = now(); item.endsAt = item.startedAt + item.durationMs;
+      this.activeFx = item;
+      try { this._applyModeEffect(item); } catch (e) { this._log('Lỗi chạy chế độ', item.code, e.message); }
+      const id = item.id;
+      this._modeTimer = this._later(item.durationMs, () => this._finishMode(id));
+      this._emitState();
+      return;
+    }
+  }
+  _finishMode(id) {
+    if (!this.activeFx || (id && this.activeFx.id !== id)) return;
+    this.activeFx = null;
+    this._emitState();
+    if (this.fxQueue.length) {
+      this._modeGap = true;
+      this._later(350, () => { this._modeGap = false; this._startNextMode(); });
+    }
+  }
+  skipMode() { if (this.activeFx) this._finishMode(this.activeFx.id); }
+  clearModes() {
+    this.fxQueue = []; this.pairing = [];
+    if (this.activeFx) { if (this._modeTimer) { clearTimeout(this._modeTimer); this._modeTimer = null; } this.activeFx = null; }
+    this._emitState();
+  }
+  _emitFx(item, action, subtitle, title) {
+    const ev = { kind: 'fx', action, title: title || item.title, subtitle: subtitle || '', nickname: item.user.nickname, uniqueId: item.user.uniqueId, at: now() };
+    this.effect = { id: uid(), kind: 'fx', ...ev };
+    this._emitEvent(ev);
+  }
+  _applyModeEffect(item) {
+    const meta = this._modeMeta(item.code, item.opts);
+    const actorChar = this.characters.find(c => c.id === item.users?.[0]?.id || c.userId === item.users?.[0]?.userId);
+    const p = actorChar ? this._profile({ userId: actorChar.userId, uniqueId: actorChar.uniqueId, nickname: actorChar.nickname }) : this._profile(item.user);
+    const user = { userId: item.user.userId, uniqueId: item.user.uniqueId, nickname: item.user.nickname };
+    const actor = { id: actorChar?.id || '', nickname: item.user.nickname, uniqueId: item.user.uniqueId, userId: item.user.userId };
+    const usersPub = () => (item.users || []).map(u => ({ id: u.id, nickname: u.nickname, uniqueId: u.uniqueId }));
+    switch (meta.type) {
+      case 'zoom': this._emitFx(item, { type: 'zoom', user: actor, duration: 4 }, `@${user.uniqueId} · 4s`); break;
+      case 'change': {
+        if (!actorChar) break;
+        const r = this._changeSlot(actorChar, meta.slot);
+        if (!r.ok) { this._notice(`Không đổi được ${meta.slot} cho @${user.uniqueId}`, 'warn'); break; }
         const names = { all: 'cả bộ đồ', hair: 'kiểu tóc', face: 'gương mặt', top: 'áo', pants: 'quần/váy', shoes: 'giày', wing: 'cánh 3D', gender: 'nam/nữ' };
-        emit({ type: 'change', slot, name: r.name, user: actor }, '✨ ĐỔI ĐỒ', `@${user.uniqueId} · đổi ${names[slot] || slot}: ${r.name}`);
+        this._emitFx(item, { type: 'change', slot: meta.slot, name: r.name, user: actor }, `@${user.uniqueId} · đổi ${names[meta.slot] || meta.slot}: ${r.name}`);
         break;
       }
       case 'finish': {
-        const dur = Number(opts.duration) || 18;
-        const users = [actor];
-        for (const c of this.characters) { if (users.length >= 4) break; if (c.id !== char.id) users.push(miniChar(c)); }
-        emit({ type: 'finish', users, duration: dur }, '💥 FINISH!', `@${user.uniqueId} · nhảy Finish ${dur}s · ${users.length} người`);
+        const dur = 18; const us = [actor];
+        for (const c of this.characters) { if (us.length >= 4) break; if (c.id !== actor.id) us.push({ id: c.id, nickname: c.nickname, uniqueId: c.uniqueId }); }
+        this._emitFx(item, { type: 'finish', users: us, duration: dur }, `@${user.uniqueId} · Finish ${dur}s · ${us.length} người`, '💥 FINISH!');
         break;
       }
-      case 'photo_single':
-        emit({ type: 'photo', mode: 'single', users: [actor], quality: '2K' }, '📸 CHỤP ẢNH 2K', `@${user.uniqueId} · ảnh đơn`);
-        break;
-      case 'photo_duo': {
-        const partner = this._pickPartner(char, p);
-        const users = [actor]; if (partner) users.push(miniChar(partner));
-        emit({ type: 'photo', mode: partner ? 'duo' : 'single', users, quality: '2K' }, '📸 CHỤP ẢNH ĐÔI 2K', `@${user.uniqueId}${partner ? ' & @' + partner.uniqueId : ''}`);
+      case 'photo': {
+        const mode = meta.mode;
+        const us = mode === 'room' ? this.characters.map(miniChar) : mode === 'duo' ? usersPub() : [actor];
+        this._emitFx(item, { type: 'photo', mode: us.length > 1 ? mode : 'single', users: us, quality: '2K' }, `@${us.map(u => u.uniqueId).join(' & @')} · ${mode === 'room' ? us.length + ' người' : mode === 'duo' ? 'ảnh đôi' : 'ảnh đơn'}`);
         break;
       }
-      case 'photo_room': {
-        const users = this.characters.map(miniChar);
-        emit({ type: 'photo', mode: 'room', users, quality: '2K' }, '📸 CHỤP ẢNH CẢ PHÒNG 2K', `@${user.uniqueId} · ${users.length} người`);
+      case 'video': {
+        const us = usersPub(); const dur = 20;
+        this._emitFx(item, { type: 'video', mode: us.length > 1 ? 'duo' : 'single', users: us, duration: dur }, `@${us.map(u => u.uniqueId).join(' & @')} · ${dur}s`);
         break;
       }
-      case 'dance_duo': {
-        const partner = this._pickPartner(char, p);
-        const users = [actor]; if (partner) users.push(miniChar(partner));
-        const dur = Number(opts.duration) || 40;
-        emit({ type: 'dance', mode: partner ? 'duo' : 'solo', users, duration: dur }, '💃 NHẢY ĐÔI', `@${user.uniqueId}${partner ? ' & @' + partner.uniqueId : ''} · ${dur}s`);
-        break;
-      }
-      case 'dance_trio': {
-        const users = [actor];
-        const cand = [this._pickPartner(char, p), ...this.characters];
-        for (const c of cand) { if (users.length >= 3) break; if (c && c.id !== char.id && !users.some(u => u.id === c.id)) users.push(miniChar(c)); }
-        const dur = Number(opts.duration) || 40;
-        emit({ type: 'dance', mode: 'trio', users, duration: dur }, '🕺 NHẢY BA NGƯỜI', `@${user.uniqueId} · ${users.length} người · ${dur}s`);
+      case 'dance': {
+        const mode = meta.mode;
+        let us;
+        if (mode === 'duo') us = usersPub();
+        else {
+          us = [actor];
+          const cand = [actorChar ? this._pickPartner(actorChar, p) : null, ...this.characters];
+          const need = mode === 'trio' ? 3 : 1;
+          for (const c of cand) { if (us.length >= need) break; if (c && c.id !== actorChar?.id && !us.some(u => u.id === c.id)) us.push(miniChar(c)); }
+        }
+        const dur = 40;
+        this._emitFx(item, { type: 'dance', mode: us.length > 2 ? 'trio' : us.length > 1 ? 'duo' : 'solo', users: us, duration: dur }, `@${us.map(u => u.uniqueId).join(' & @')} · ${dur}s`);
         break;
       }
       case 'dj': {
+        if (!actorChar) break;
         const dur = 90;
         const active = p.djUntil && p.djUntil > now();
-        const prev = active ? p.prevDj : (char.slots?.dj || null);
-        const r = this._changeSlot(char, 'dj');
+        const prev = active ? p.prevDj : (actorChar.slots?.dj || null);
+        const r = this._changeSlot(actorChar, 'dj');
         if (!r.ok) { this._notice('Không có bàn DJ khả dụng', 'warn'); break; }
         if (!active) p.prevDj = prev;
         p.djUntil = now() + dur * 1000;
-        const id = char.id;
+        const id = actorChar.id;
         if (this._djTimers.has(id)) clearTimeout(this._djTimers.get(id));
         const t = this._later(dur * 1000, () => {
           this._djTimers.delete(id);
@@ -713,31 +838,33 @@ export class LiveEngine {
           this._emitState();
         });
         this._djTimers.set(id, t);
-        emit({ type: 'dj', user: actor, duration: dur, itemName: r.name }, '🎧 BÀN DJ', `@${user.uniqueId} đứng bàn DJ ${dur}s · ${r.name}`);
+        this._emitFx(item, { type: 'dj', user: actor, duration: dur, itemName: r.name }, `@${user.uniqueId} đứng bàn DJ ${dur}s · ${r.name}`);
         break;
       }
       case 'center': {
-        const i = this.characters.indexOf(char);
-        if (i > 0) { this.characters.splice(i, 1); this.characters.unshift(char); }
-        emit({ type: 'center', user: actor }, '👑 VỊ TRÍ CENTER', `@${user.uniqueId} đứng vị trí Center`);
+        if (actorChar) { const i = this.characters.indexOf(actorChar); if (i > 0) { this.characters.splice(i, 1); this.characters.unshift(actorChar); } }
+        this._emitFx(item, { type: 'center', user: actor }, `@${user.uniqueId} đứng vị trí Center`);
         break;
       }
-      case 'party': this._openParty(user, char, p, emit); break;
       case 'led': this._showLed(user); break;
-      case 'video_single': {
-        const dur = 20;
-        emit({ type: 'video', mode: 'single', users: [actor], duration: dur }, '🎬 QUAY VIDEO', `@${user.uniqueId} · 1 người · ${dur}s`);
-        break;
-      }
-      case 'video_duo': {
-        const partner = this._pickPartner(char, p);
-        const users = [actor]; if (partner) users.push(miniChar(partner));
-        const dur = 20;
-        emit({ type: 'video', mode: partner ? 'duo' : 'single', users, duration: dur }, '🎬 QUAY VIDEO ĐÔI', `@${user.uniqueId}${partner ? ' & @' + partner.uniqueId : ''} · ${dur}s`);
-        break;
-      }
       default: break;
     }
+  }
+
+  // ───────────────────────── chạy hành động (lệnh điểm / quà tặng) ─────────────────────────
+  _runAction(user, char, p, code, opts = {}) {
+    if (!char) return;
+    if (code === 'party') {
+      const emit = (action, title, subtitle) => {
+        const ev = { kind: 'fx', action, title, subtitle, nickname: user.nickname, uniqueId: user.uniqueId, at: now() };
+        this.effect = { id: uid(), kind: 'fx', ...ev };
+        this._emitEvent(ev);
+      };
+      this._openParty(user, char, p, emit);
+      return;
+    }
+    // tất cả chế độ còn lại (zoom, finish, ảnh, video, nhảy đôi/ba, DJ, LED, center, đổi đồ/nam-nữ) đi qua hàng chờ
+    this._requestMode(user, char, p, code, opts);
   }
 
   _openParty(user, ch, p, emit) {
@@ -1077,6 +1204,8 @@ export class LiveEngine {
     const i = this.characters.findIndex(c => c.id === id || c.userId === id);
     if (i < 0) return false;
     const [removed] = this.characters.splice(i, 1);
+    this.pairing = this.pairing.filter(x => x.actor.userId !== removed.userId);
+    this.fxQueue = this.fxQueue.filter(it => !(it.users || []).some(u => u.userId === removed.userId));
     this._feed('system', { text: `@${removed.uniqueId} đã rời sàn` });
     this._promote();
     this._emitState();
@@ -1112,6 +1241,8 @@ export class LiveEngine {
     this.characters = [];
     this.queue = [];
     this.effect = null;
+    this.fxQueue = []; this.pairing = []; this.activeFx = null; this._modeGap = false;
+    if (this._modeTimer) { clearTimeout(this._modeTimer); this._modeTimer = null; }
     if (this.party) { this.party = null; if (this._partyTimer) { clearTimeout(this._partyTimer); this._partyTimer = null; } }
     for (const t of this._timers) clearTimeout(t);
     this._timers.clear(); this._djTimers.clear();

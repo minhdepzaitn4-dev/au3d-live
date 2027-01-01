@@ -109,9 +109,26 @@
   .empty-stage .code-hint { display: inline-block; margin-top: 16px; font-size: 28px; font-weight: 800; padding: 10px 24px; border-radius: 16px; background: rgba(8,4,18,.8); border: 1px dashed var(--a3); color: var(--a3); }
 
   /* hàng chờ (chỉ còn khung này ở góc dưới phải) */
-  .bottom { position: absolute; z-index: 6; right: 40px; bottom: 38px; display: flex; justify-content: flex-end; pointer-events: none; }
-  .side-box { width: 390px; display: flex; flex-direction: column; gap: 14px; }
+  .bottom { position: absolute; z-index: 6; right: 36px; bottom: 34px; display: flex; justify-content: flex-end; pointer-events: none; }
+  .side-box { width: 432px; display: flex; flex-direction: column; gap: 10px; }
   .mini-box { background: linear-gradient(180deg, rgba(10,6,22,.68), rgba(10,6,22,.9)); border: 1px solid var(--line); border-radius: 24px; padding: 14px 18px; }
+  /* ── Khung chế độ kiểu app: chế độ đang chạy (kèm đếm ngược) · chờ ghép cặp · hàng chờ chế độ ── */
+  .mode-box { width: 432px; padding: 11px 15px 12px; border-radius: 18px; background: linear-gradient(180deg, rgba(14,8,28,.9), rgba(9,5,18,.95)); border: 1.5px solid color-mix(in srgb, var(--a1) 58%, transparent); box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 18px color-mix(in srgb, var(--a1) 22%, transparent); }
+  .mode-box .mh { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 19px; font-weight: 900; letter-spacing: .8px; color: #fff; text-transform: uppercase; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1.5px solid color-mix(in srgb, var(--a1) 50%, transparent); }
+  .mode-box .mh .cnt { font-size: 18px; font-weight: 800; color: #ffd0ea; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .mode-row { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; padding: 3px 0; color: #fff; }
+  .mode-row .mi { flex: 0 0 auto; font-size: 16px; }
+  .mode-row .mn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .mode-row .mn small { color: rgba(255,255,255,.62); font-weight: 600; font-size: 16px; }
+  .mode-row .tag { flex: 0 0 auto; font-size: 16px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: linear-gradient(120deg, color-mix(in srgb, var(--a1) 88%, #000 0%), color-mix(in srgb, var(--a2) 88%, #000 0%)); color: #fff; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+  .mode-row.wait { color: #ffd9ec; }
+  .mode-row.sub { font-size: 17px; font-weight: 700; color: rgba(255,255,255,.76); padding: 0 0 4px 24px; }
+  .mode-box .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 6px; }
+  .mode-box .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--a1), var(--a2)); border-radius: 99px; transform-origin: left center; }
+  #mode-pair-box { border-color: color-mix(in srgb, #ff4fa3 72%, transparent); }
+  #mode-pair-box .mh { border-bottom-color: color-mix(in srgb, #ff4fa3 55%, transparent); }
+  #mode-queue-box { border-color: color-mix(in srgb, #7b5cff 70%, transparent); }
+  #mode-queue-box .mh { border-bottom-color: color-mix(in srgb, #7b5cff 55%, transparent); }
   .mini-box h5 { font-size: 19px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--a1); margin-bottom: 8px; }
   .queue-item { display: flex; align-items: center; gap: 9px; font-size: 24px; padding: 5px 0; font-weight: 700; }
   .queue-item .no { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--a1), var(--a2)); display: grid; place-items: center; font-size: 19px; font-weight: 900; color: #160a24; flex: 0 0 auto; }
@@ -245,8 +262,21 @@
 
     <div class="bottom" id="bottom">
       <div class="side-box">
-        <div class="mini-box" id="queue-box">
-          <h5>⏳ Hàng chờ</h5>
+        <div class="mini-box mode-box hidden" id="mode-active-box">
+          <div class="mh"><span id="mode-active-title">🎬 CHẾ ĐỘ</span><span class="cnt" id="mode-active-cnt"></span></div>
+          <div id="mode-active-list"></div>
+          <div class="bar"><i id="mode-active-bar"></i></div>
+        </div>
+        <div class="mini-box mode-box hidden" id="mode-pair-box">
+          <div class="mh"><span id="mode-pair-title">💞 CHỜ GHÉP CẶP</span></div>
+          <div id="mode-pair-list"></div>
+        </div>
+        <div class="mini-box mode-box hidden" id="mode-queue-box">
+          <div class="mh"><span>🎬 HÀNG CHỜ</span><span class="cnt" id="mode-queue-cnt"></span></div>
+          <div id="mode-queue-list"></div>
+        </div>
+        <div class="mini-box hidden" id="queue-box">
+          <h5>⏳ Chờ lên sàn</h5>
           <div id="queue-list"><div style="font-size:21px;color:rgba(255,255,255,.5)">Chưa có ai xếp hàng</div></div>
         </div>
       </div>
@@ -1514,11 +1544,11 @@ function applySettings() {
   const party = state.party && Number(state.party.endsAt) > Date.now() ? state.party : null;
   try { engine.fxParty(party); } catch { /* ignore */ }
   updatePartyOverlay(party);
+  renderModeQueue(state.modeQueue);
   $('stage-title').textContent = state.title || s.title || 'SÀN NHẢY 3D · AU3D.LIVE';
   $('stage-subtitle').textContent = state.subtitle || s.subtitle || '';
   const handle = (s.handle || state.username || 'au3dlive').replace(/^@+/, '');
   $('handle-hint').textContent = '@' + handle;
-  $('queue-box').style.display = s.showQueue === false ? 'none' : '';
   $('bottom').style.display = s.showQueue === false ? 'none' : '';
   $('pill-viewers').style.display = s.showAudience === false ? 'none' : '';
   $('pill-live').classList.toggle('on', !!state.connected);
@@ -1533,11 +1563,56 @@ let queueSig = '';
 function renderQueue() {
   if (!state) return;
   const q = state.queue || [];
+  const box = $('queue-box'); if (box) box.classList.toggle('hidden', !q.length);
   const sig = q.slice(0, 6).map(x => x.nickname).join('|') + '|' + q.length;
   if (sig === queueSig) return;   // hàng chờ không đổi → khỏi dựng lại DOM
   queueSig = sig;
-  $('queue-list').innerHTML = q.length ? q.slice(0, 6).map((x, i) => `<div class="queue-item"><span class="no">${i + 1}</span><span class="qi">${esc(x.nickname)}</span></div>`).join('') + (q.length > 6 ? `<div style="font-size:20px;color:rgba(255,255,255,.6);padding-top:4px">+${q.length - 6} người khác…</div>` : '') : '<div style="font-size:21px;color:rgba(255,255,255,.5)">Chưa có ai xếp hàng</div>';
+  $('queue-list').innerHTML = q.length ? q.slice(0, 6).map((x, i) => `<div class="queue-item"><span class="no">${i + 1}</span><span class="qi">${esc(x.nickname)}</span></div>`).join('') + (q.length > 6 ? `<div style="font-size:20px;color:rgba(255,255,255,.6);padding-top:4px">+${q.length - 6} người khác…</div>` : '') : '';
 }
+
+// ── Khung chế độ kiểu app: chế độ đang chạy + đếm ngược · chờ ghép cặp · hàng chờ chế độ ──
+const modeMQ = { active: null, queue: [], pairing: [], activeLeft: 0, receivedAt: 0 };
+let modeSig = '';
+function renderModeQueue(mq) {
+  const active = mq?.active || null;
+  const queue = Array.isArray(mq?.queue) ? mq.queue : [];
+  const pairing = Array.isArray(mq?.pairing) ? mq.pairing : [];
+  const sig = JSON.stringify([
+    active && [active.id, active.label, active.mode, active.durationMs, (active.users || [active.user]).map(u => u && u.uniqueId)],
+    queue.map(q => [q.id, q.label, q.user && q.user.uniqueId, (q.users || []).length]),
+    pairing.map(p => [p.id, p.label, p.user && p.user.uniqueId, p.needGender]),
+  ]);
+  if (sig !== modeSig) {
+    modeSig = sig;
+    modeMQ.active = active; modeMQ.queue = queue; modeMQ.pairing = pairing;
+    modeMQ.receivedAt = performance.now();
+    modeMQ.activeLeft = active ? (Number(active.remainingMs) || 0) / 1000 : 0;
+    const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
+    show('mode-active-box', !!active);
+    if (active) {
+      if ($('mode-active-title')) $('mode-active-title').textContent = (active.icon || '🎬') + ' ' + String(active.label || active.title || '').toUpperCase() + (active.mode === 'duo' ? ' · ĐÔI' : active.mode === 'room' ? ' · CẢ PHÒNG' : '');
+      const us = (active.users && active.users.length) ? active.users : [active.user];
+      if ($('mode-active-list')) $('mode-active-list').innerHTML = us.map(u => `<div class="mode-row"><span class="mi">▶</span><span class="mn">@${esc(u?.uniqueId || '')} <small>${esc(u?.nickname || '')}</small></span><span class="tag">${esc(active.label || '')}</span></div>`).join('');
+    }
+    show('mode-pair-box', pairing.length > 0);
+    if (pairing.length) {
+      const first = pairing[0];
+      if ($('mode-pair-title')) $('mode-pair-title').innerHTML = `💞 ${esc(first.icon || '')} ${esc(String(first.label || '').toUpperCase())} <span style="font-weight:700;text-transform:none;font-size:16px;color:#ffd0ea">· chờ ghép cặp</span>`;
+      if ($('mode-pair-list')) $('mode-pair-list').innerHTML = pairing.slice(0, 3).map(p => `<div class="mode-row wait"><span class="mi">${esc(p.icon || '💞')}</span><span class="mn">@${esc(p.user?.uniqueId || '')} <small>${esc(p.user?.nickname || '')} · ${esc(p.genderText || '')}</small></span></div><div class="mode-row sub">Chờ 1 bạn ${esc(p.needText || '')} ghép cặp</div>`).join('');
+    }
+    show('mode-queue-box', queue.length > 0);
+    if (queue.length) {
+      if ($('mode-queue-cnt')) $('mode-queue-cnt').textContent = queue.length + ' chờ';
+      if ($('mode-queue-list')) $('mode-queue-list').innerHTML = queue.slice(0, 5).map((q, i) => `<div class="mode-row"><span class="mi">${i === 0 ? '▶' : '•'}</span><span class="mn">@${esc(q.user?.uniqueId || '')} <small>${esc(q.user?.nickname || '')}${q.users && q.users.length > 1 ? ' + ' + (q.users.length - 1) : ''}</small></span><span class="tag">${esc(q.label || '')}</span></div>`).join('') + (queue.length > 5 ? `<div class="mode-row sub">+${queue.length - 5} chế độ khác…</div>` : '');
+    }
+  }
+  if (active) {
+    const left = Math.max(0, modeMQ.activeLeft - (performance.now() - modeMQ.receivedAt) / 1000);
+    if ($('mode-active-cnt')) $('mode-active-cnt').textContent = 'còn ' + Math.max(0, Math.ceil(left)) + 's';
+    if ($('mode-active-bar')) $('mode-active-bar').style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / Math.max(0.1, (Number(active.durationMs) || 1000) / 1000))).toFixed(3) + ')';
+  }
+}
+setInterval(() => { try { if (state?.modeQueue) renderModeQueue(state.modeQueue); } catch { /* ignore */ } }, 200);
 
 function showBanner(title, subtitle, kind) {
   const b = $('fx-banner');
@@ -1757,6 +1832,13 @@ function onFx(ev) {
       break;
     case 'dj_end':
       showBanner('🎧 HẾT BÀN DJ', ev.subtitle || '', 'fx');
+      break;
+    case 'pair_wait':
+      showBanner('💞 CHỜ GHÉP CẶP', ev.subtitle || '', 'fx');
+      break;
+    case 'pair_matched':
+      showBanner('💞 GHÉP ĐÔI THÀNH CÔNG', ev.subtitle || '', 'fx');
+      burstConfetti(34); floatHearts(10); engine.cheer({}, true);
       break;
     default:
       showBanner(ev.title || '✨ HIỆU ỨNG', ev.subtitle || '', 'fx');
